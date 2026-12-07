@@ -151,15 +151,27 @@ renderHours();renderCd();setInterval(()=>{renderHours();renderCd()},30000);
 // Phone app: live price every 30 seconds, news and calendar every few minutes
 const bar=document.getElementById('livebar');
 const say=h=>{bar.innerHTML=h;bar.hidden=false};
+const stEl=document.getElementById('appst');const setSt=(on,t)=>{stEl.classList.toggle('on',on);stEl.lastChild.textContent=t};
+let heroPrev=0;
+function hero(){const px=G.price||{},el=document.getElementById('hpx');if(!(px.price>0))return;
+  const p=+px.price;el.textContent=p.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(heroPrev&&p!==heroPrev){el.classList.remove('tick-up','tick-dn');void el.offsetWidth;el.classList.add(p>heroPrev?'tick-up':'tick-dn');setTimeout(()=>el.classList.remove('tick-up','tick-dn'),1200)}heroPrev=p;
+  const up=+px.chg>=0,c=document.getElementById('hchg');c.className='chg '+(up?'up':'dn');c.textContent=(up?'▲ +':'▼ ')+px.chg+' ('+(up?'+':'')+px.pct+'%) today';
+  document.getElementById('hbias').textContent=lastG.bias||'';
+  document.getElementById('hnote').textContent=px.live?'Indicative mid price from '+px.src+', '+new Date(px.at).toLocaleTimeString('en-GB',{timeZone:TZ})+' UK. Not a dealing quote.':'Price at the last refresh, '+new Date(px.at).toLocaleTimeString('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'})+' UK.'}
+hero();
+// bottom tabs: highlight the section in view
+{const tabs=[...document.querySelectorAll('.tabbar a')];const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){tabs.forEach(t=>t.classList.toggle('on',t.getAttribute('href')==='#'+e.target.id))}},{rootMargin:'-45% 0px -50% 0px'});
+ tabs.forEach(t=>{const sec=document.querySelector(t.getAttribute('href'));if(sec)io.observe(sec)})}
 let base={...(G.price||{})},lastPx=0,lastData=0,lastGold=G.refreshed||G.asof||'';
 async function tickPrice(){
   try{const r=await fetch('https://xaus.com/api/v1/spot?compact=1',{cache:'no-store'});if(!r.ok)throw new Error('price '+r.status);
     const j=await r.json();const p=+(j.spot_usd_oz??(j.xau&&j.xau.price));if(!(p>0&&p<100000))throw new Error('no price');
     const dayChg=base.price?(+base.chg||0)+(p-base.price):0,ref=p-dayChg;
     G.price={price:+p.toFixed(2),chg:dayChg.toFixed(2),pct:(ref?dayChg/ref*100:0).toFixed(2),src:'xaus.com',at:new Date().toISOString(),live:true};
-    now=new Date();renderGold(lastG);lastPx=Date.now();
+    now=new Date();renderGold(lastG);hero();setSt(true,'Live');lastPx=Date.now();
     say(`<span><span class="dot"></span>Live. Price every 30 seconds, news every few minutes. Last price ${esc(new Date().toLocaleTimeString('en-GB',{timeZone:TZ}))} UK.</span>`)}
-  catch(e){say(`<span>Live price paused (no connection?). Retrying shortly.</span>`)}}
+  catch(e){setSt(false,'Offline');say(`<span>Live price paused (no connection?). Retrying shortly.</span>`)}}
 async function tickData(){
   try{const r=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const nd=await r.json();
       const have=new Set(D.news.map(n=>n.u));let added=0;
@@ -170,7 +182,7 @@ async function tickData(){
       if(Array.isArray(nd.cal)&&nd.cal.length)D.cal=nd.cal;
       now=new Date();render();lastData=Date.now()}}catch(e){}
   try{const r=await fetch('data/gold.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const g=await r.json();const k=g.refreshed||g.asof||'';
-      if(k&&k!==lastGold){lastGold=k;const keep=G.price&&G.price.live?G.price:null;Object.assign(G,g);base={...(g.price||{})};if(keep)G.price=keep;renderGold(G);
+      if(k&&k!==lastGold){lastGold=k;const keep=G.price&&G.price.live?G.price:null;Object.assign(G,g);base={...(g.price||{})};if(keep)G.price=keep;renderGold(G);hero();
         document.getElementById('agoT')&&(document.getElementById('agoT').textContent=agoEl())}}}catch(e){}}
 const loop=()=>{if(document.hidden)return;tickPrice();if(Date.now()-lastData>180000)tickData()};
 setInterval(loop,30000);
