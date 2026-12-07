@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gold Desk</title>
+<meta name="theme-color" content="#1c1609"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Gold Desk">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a trader's morning sheet, exact and calm
+   IDEA: a bullion dealer's rate card for the week's gold risk
+   PICTURE: the "next big events" board with large hanging times, plus the gold read
+   COLOUR and TYPE: polished gold strip, warm white or deep bronze-black, pale gold zones; Space Grotesk + Inter
+   LAYOUT: strip, then dashboard grid (events + gold), then headlines and full calendar */
+:root{color-scheme:light dark;--bg:light-dark(#fffdf8,#100d07);--ink:light-dark(#1c1609,#f4ecda);--mut:light-dark(#6b5f45,#b3a582);--zone:light-dark(#f8f0dc,#1d1810);--line:light-dark(#e8d9b0,#3b3019);--co:light-dark(#9a7417,#e0b84a);--on:light-dark(#fff,#1c1609);--hi:light-dark(#c8102e,#ff5a6e);--md:light-dark(#d97700,#ffb547);--lo:light-dark(#8a93a8,#69728a);--up:light-dark(#0a7a3c,#46d483);--dn:light-dark(#c8102e,#ff6b7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif}
+a{color:inherit}
+.strip{background:linear-gradient(135deg,#f2d27a 0%,#d4a937 45%,#a97c1c 100%);color:#1c1609;padding:18px max(5vw,16px) 16px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+.strip h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:700}
+.strip p{margin:4px 0 0;opacity:.85;font-size:14px}
+.strip .asof{font-size:13px;opacity:.9;text-align:right}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;font-weight:600;font-size:14px;padding:10px 14px;border-radius:8px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--zone)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1340px;margin:0 auto}
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 18px}
+.filters span{font-size:13px;color:var(--mut);margin-right:4px}
+.chip{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--co);border-color:var(--co);color:var(--on)}
+.chip:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e0b84a;outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border-radius:12px;padding:20px}
+.panel h2{margin:0 0 4px;font-size:22px;line-height:1.15}
+.sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+.ev{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:4px 14px;padding:12px 0;border-top:1px solid var(--line)}
+.ev:first-of-type{border-top:0}
+.ev .tm{font:600 26px/1 "Space Grotesk",sans-serif;white-space:nowrap}
+.ev .dy{font-size:12px;color:var(--mut);margin-top:4px;white-space:nowrap}
+.ev .nm{font-weight:600}
+.ev .meta{font-size:13px;color:var(--mut)}
+.ccy{display:inline-block;font:600 12px "Space Grotesk",sans-serif;padding:2px 7px;border-radius:5px;background:var(--bg);border:1px solid var(--line);margin-right:6px;white-space:nowrap}
+.imp{display:inline-flex;gap:2px;vertical-align:middle;margin-right:6px}.imp i{width:6px;height:12px;border-radius:2px;background:var(--line)}
+.imp.H i{background:var(--hi)}.imp.M i:nth-child(-n+2){background:var(--md)}.imp.L i:first-child{background:var(--lo)}
+.gold .bias{font:700 clamp(30px,4vw,44px)/1.05 "Space Grotesk",sans-serif;margin:6px 0 4px}
+.meter{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:14px 0 6px;font:600 13px Inter;color:light-dark(#fff,#1c1609)}
+.meter div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.legend{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.lh{margin-top:18px!important}.ladder{border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.lv{display:grid;grid-template-columns:5.5em 6.5em minmax(0,1fr);gap:4px 10px;align-items:baseline;padding:9px 12px;border-top:1px solid var(--line);border-left:5px solid var(--lo)}.lv:first-child{border-top:0}
+.lv.R{border-left-color:var(--dn)}.lv.S{border-left-color:var(--up)}.lv.P{border-left-color:var(--md);background:var(--zone)}
+.lv .px{font-weight:700;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.lv .lk{font-size:12px;font-weight:600;color:var(--mut)}.lv .ld{font-size:14px}
+@media(max-width:600px){.lv{grid-template-columns:5em minmax(0,1fr)}.lv .ld{grid-column:1/-1}.panel{padding:16px}.ev .tm{font-size:22px}.strip .asof{text-align:left}}
+.tilt{font-size:12px;font-weight:600;padding:2px 7px;border-radius:5px;white-space:nowrap}.tilt.b{color:var(--up);background:color-mix(in srgb,var(--up) 12%,transparent)}.tilt.r{color:var(--dn);background:color-mix(in srgb,var(--dn) 12%,transparent)}
+.tiltbox{margin:14px 0 0;font-size:14px}.tiltbox .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:6px;background:var(--line)}
+.gr{display:block;font-size:12px;color:var(--mut);font-weight:400;margin-top:2px}
+.pf{display:grid;gap:12px}.pf [hidden]{display:none}.pf input{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.pf label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}.pf input,.pf select{width:100%}.pf .in{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:6px}
+.seg{display:flex;gap:6px}.seg .chip{flex:1}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}.quick button{font:600 13px Inter,sans-serif;min-height:36px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.big{font-size:clamp(40px,7vw,64px);line-height:1;font-weight:700}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;margin-top:18px;font-size:15px}.kv span:nth-child(even){text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.warnline{color:var(--dn);font-weight:600;font-size:14px;margin-top:8px;min-height:1em}
+.px0{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:10px 0 4px;padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}.px0 .p{font:700 30px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}.px0 .c{font-weight:600;white-space:nowrap}.px0 .c.up{color:var(--up)}.px0 .c.dn{color:var(--dn)}.px0 .s{flex-basis:100%;font-size:12px;color:var(--mut)}
+.lv.now{border-left-color:var(--ink);background:var(--ink);color:var(--bg)}.lv.now .lk{color:var(--bg)}
+.hours{margin-bottom:20px}.hh{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}.hh .sub{margin:0;font-weight:600;color:var(--ink)}
+.hrow{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;align-items:center;margin-top:8px;font-size:13px}.hrow b{font-weight:600}.htrack{position:relative;height:22px;background:var(--bg);border-radius:6px;border:1px solid var(--line)}
+.hseg{position:absolute;top:2px;bottom:2px;border-radius:4px;background:var(--lo)}.hseg.on{background:var(--co)}.hseg.ov{background:var(--md)}
+.hnow{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--dn)}.hax{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-left:calc(6.5em + 10px);margin-top:4px}
+.cd{margin:0 0 6px;padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:14px}.cd b{font:700 20px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.calt tbody tr:not(.dh):not(.det){cursor:pointer}.calt tr.det td{background:var(--bg)!important;padding:12px 14px 16px;font-size:14px;border-bottom:2px solid var(--line)}.det dl{display:grid;grid-template-columns:10em minmax(0,1fr);gap:6px 14px;margin:0}.det dt{color:var(--mut);font-weight:600}.det dd{margin:0}
+@media(max-width:700px){.calt tr.det{display:block}.calt tr.det td{display:block}.det dl{grid-template-columns:minmax(0,1fr)}.det dt{margin-top:6px}}
+.live{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px max(5vw,16px);background:var(--ink);color:var(--bg);font-size:14px}.live[hidden]{display:none}.live button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 16px;border:0;border-radius:8px;background:#e0b84a;color:#1c1609;cursor:pointer}.live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#46d483;margin-right:6px}
+.news li.new a::before{content:'New ';color:var(--md);font-weight:700}
+.gold ul{padding-left:18px;margin:8px 0}.gold li{margin:4px 0}
+.gold h3{font-size:15px;margin:16px 0 2px}
+.warn{font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--co);color:var(--on);cursor:pointer}
+.btn[disabled]{opacity:.6;cursor:wait}
+#fresh{display:none;margin-top:14px;padding:14px;background:var(--bg);border-radius:10px;border:1px solid var(--line)}
+.news{list-style:none;margin:0;padding:0;columns:2 380px;column-gap:32px}
+.news li{break-inside:avoid;padding:12px 0;border-top:1px solid var(--line)}
+.news a{font-weight:600;text-decoration:none;line-height:1.35}.news a:hover{text-decoration:underline}
+.news .meta{font-size:13px;color:var(--mut);margin-top:4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.row h2{margin:0;font-size:26px}
+input[type=search],select{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:8px;border-bottom:2px solid var(--ink)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.t{white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.day td{background:var(--zone);font:600 14px "Space Grotesk",sans-serif;border-bottom:0}
+tr.past{opacity:.55}
+.empty{color:var(--mut);padding:16px 0}
+footer{font-size:13px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack tr.day td{padding-inline-start:0}.stack tr.day td::before{display:none}.stack tr:not(.day){border-bottom:1px solid var(--line)}}
+.calt{table-layout:fixed;font-size:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;border-collapse:separate;border-spacing:0}
+.calt th{background:var(--zone);border-bottom:1px solid var(--line);padding:7px 8px;font-size:12px}
+.calt td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.calt tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--zone) 45%,transparent)}
+.calt tr.ds td{border-top:2px solid var(--co)}
+.calt td.dt{font:600 13px "Space Grotesk",sans-serif;white-space:nowrap;vertical-align:top;background:var(--zone)!important}
+.calt td.evn{font-weight:500}
+.calt td.ac{font-weight:700}.ac.good{color:var(--up)}.ac.bad{color:var(--dn)}
+.calt tr.nx td{box-shadow:inset 0 2px 0 var(--md)}.calt tr.nx td.evn::after{content:" \2190  next up";font-size:12px;font-weight:600;color:var(--md)}
+.ib{display:inline-block;width:14px;height:16px;border-radius:3px;vertical-align:middle;position:relative}.ib.H{background:var(--hi)}.ib.M{background:var(--md)}.ib.L{background:var(--lo)}.ib::after{content:"";position:absolute;left:3px;right:3px;top:4px;height:2px;background:rgba(255,255,255,.75);box-shadow:0 4px 0 rgba(255,255,255,.75)}
+@media(max-width:700px){.calt,.calt tbody{display:block;width:100%}.calt{border:0}.calt thead{display:none}.calt tr{display:grid;grid-template-columns:3.4em auto 1.2em minmax(0,1fr);gap:2px 8px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}.calt td{border:0!important;padding:0;background:none!important;box-shadow:none!important}.calt td.dt{display:none}.calt tr.dh{display:block;padding:0}.calt tr.dh td{display:block;padding:8px;background:var(--zone)!important;font:600 14px "Space Grotesk",sans-serif}.calt td.evn{grid-column:1/-1}.calt td.n{text-align:left;font-size:13px;color:var(--mut)}.calt td.n:empty{display:none}.calt td.ac:not(:empty)::before{content:"Actual ";font-weight:400;color:var(--mut)}.calt td.fc:not(:empty)::before{content:"Forecast "}.calt td.pv:not(:empty)::before{content:"Previous "}.calt td.n{grid-column:auto/span 2}}
+@media(min-width:701px){.calt tr.dh{display:none}}
+@media(prefers-reduced-motion:no-preference){.meter div{transition:flex-grow .6s ease}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div class="live" id="livebar" hidden></div>
+<header class="strip"><div><h1>Gold Desk</h1><p>Only the news and calendar events that move XAU/USD, plus an AI read on gold.</p></div><div class="asof" id="asof"></div></header>
+<nav class="scroll" aria-label="Sections"><a href="#overview">Overview</a><a href="#hours">Market hours</a><a href="#headlines">Headlines</a><a href="#calendar">Calendar</a><a href="#gold">Gold outlook</a><a href="#planner">Trade planner</a><a href="#sources">Sources</a></nav>
+
+<main>
+<section class="band" id="overview">
+  <div class="panel hours" id="hours" aria-label="Market hours"><div class="hh"><h2>Market hours</h2><p class="sub" id="hstat"></p></div><div id="hbars"></div><p class="sub" style="margin:8px 0 0">UK time. Gold trades almost round the clock on weekdays, and is usually busiest when London and New York overlap.</p></div>
+  <div class="grid">
+    <div class="panel gold" id="gold">
+      <h2>Gold (XAU/USD) AI outlook</h2><p class="sub" id="gsub"></p>
+      <div class="px0" id="gpx"></div>
+      <p class="sub" style="margin:2px 0 8px">Live chart: <a href="https://www.tradingview.com/symbols/XAUUSD/" target="_blank" rel="noopener">TradingView XAU/USD</a> · <a href="https://www.bloomberg.com/markets/commodities" target="_blank" rel="noopener">Bloomberg commodities</a></p>
+      <div class="bias" id="gbias"></div><div id="gsum"></div>
+      <div class="tiltbox" id="tiltbox"></div>
+      <div class="meter" id="gmeter" aria-label="Scenario weights"></div>
+      <div class="legend"><span>Bearish</span><span>Range</span><span>Bullish</span></div>
+      <h3 class="lh">Key levels</h3><div class="ladder" id="glevels"></div><p class="sub" id="gnote" style="margin-top:6px"></p>
+      <div id="gbody"></div>
+      <div style="margin-top:14px"></div>
+      <div id="fresh" aria-live="polite"></div>
+      <p class="warn">This is an AI-written view built only from the headlines and calendar on this page. It is not financial advice, can be wrong, and is no substitute for your own analysis and risk management.</p>
+    </div>
+    <div class="panel"><h2>Next big events</h2><p class="sub">High and medium impact events that can move gold, in UK time</p><div class="cd" id="cd"></div><div id="next"></div></div>
+  </div>
+</section>
+
+<section class="band" id="headlines">
+  <div class="row"><h2>Headlines</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="q" placeholder="Search headlines" aria-label="Search headlines"><select id="src" aria-label="Source"></select><select id="tf" aria-label="Gold tilt"><option value="">Any gold tilt</option><option value="B">Bullish for gold</option><option value="R">Bearish for gold</option><option value="N">Neutral</option></select></div></div>
+  <ul class="news" id="news"></ul>
+</section>
+
+<section class="band" id="calendar">
+  <div class="row"><h2>Economic calendar</h2><p class="sub" style="flex-basis:100%;order:3;margin:0">Tap any event for what it measures and why it moves gold.</p><div class="filters" style="margin:0" role="group" aria-label="Impact filter"><span>Impact</span><button class="chip" data-i="H" aria-pressed="true">High</button><button class="chip" data-i="M" aria-pressed="true">Medium</button><button class="chip" data-i="L" aria-pressed="false">Low</button><button class="chip" id="showpast" aria-pressed="false">Show last week</button></div></div>
+  <div class="scroll"><table class="calt"><colgroup><col style="width:7.5em"><col style="width:5.5em"><col style="width:4.5em"><col style="width:3.5em"><col><col style="width:6.5em"><col style="width:6.5em"><col style="width:6.5em"></colgroup><thead><tr><th>Date</th><th>Time (UK)</th><th>Cur.</th><th>Imp.</th><th>Event</th><th style="text-align:right">Actual</th><th style="text-align:right">Forecast</th><th style="text-align:right">Previous</th></tr></thead><tbody id="cal"></tbody></table></div>
+</section>
+
+<section class="band" id="planner">
+  <div class="row"><h2>Gold trade planner</h2></div>
+  <p class="sub" style="max-width:70ch">Size an XAU/USD trade before you place it: how many lots fit your risk, and what the reward is against the risk. Tap a key level to use it as your stop or target. Your entries stay on this device only. The numbers filled in to start are only an example.</p>
+  <div class="grid">
+    <form class="panel pf" id="pf" autocomplete="off">
+      <div class="seg" role="group" aria-label="Direction"><button type="button" class="chip" data-dir="buy" aria-pressed="true">Buy</button><button type="button" class="chip" data-dir="sell" aria-pressed="false">Sell</button></div>
+      <label>Account balance<span class="in"><select id="pcur" aria-label="Account currency"><option>USD</option><option>GBP</option></select><input id="pbal" inputmode="decimal" value="10000"></span></label>
+      <label id="fxl" hidden>GBP/USD rate (from your broker)<input id="pfx" inputmode="decimal" placeholder="e.g. 1.27"></label>
+      <label>Risk per trade (%)<input id="prisk" inputmode="decimal" value="1"></label>
+      <label>Entry price<input id="pent" inputmode="decimal" value="3700"></label>
+      <label>Stop loss<input id="pstop" inputmode="decimal" value="3650"></label>
+      <div class="quick" id="qs"></div>
+      <label>Take profit<input id="ptp" inputmode="decimal" value="3800"></label>
+      <div class="quick" id="qt"></div>
+      <label>Ounces per lot (check your broker)<input id="poz" inputmode="decimal" value="100"></label>
+    </form>
+    <div class="panel" aria-live="polite">
+      <p class="sub">Position size</p>
+      <div class="big num" id="olots">–</div>
+      <div id="owarn" class="warnline"></div>
+      <div class="kv" id="okv"></div>
+      <p class="warn">A planning aid, not advice. It ignores spread, slippage, swaps and commission, and lot sizes vary between brokers.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="sources">
+  <footer>
+    <p><strong>Sources.</strong> Headlines come from the public RSS feeds of FXStreet, Action Forex, Myfxbook and investingLive; each headline links to the original article. Last week's calendar comes from the Forex Factory weekly feed (impact levels are theirs). This week's calendar also comes from the Forex Factory weekly feed, with its own impact levels. Actual results are filled in where the headlines report them; the rest show once a source publishes them. The bullish or bearish gold tag on each headline and the "usually" notes in the calendar are Claude's read of the typical reaction, not a guarantee.</p>
+    <p>The page is refreshed automatically every hour on weekdays from 6:44 am to 8:44 pm UK, and an open page picks up each new version by itself. It can't stream tick-by-tick prices, because these pages aren't allowed to connect to price feeds directly.</p>
+  </footer>
+</section>
+</main>
+
+<script id="data" type="application/json"></script>
+<script id="golddata" type="application/json"></script>
+<script>
+(async()=>{const get=async(u)=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(u);return r.text()};
+ try{const [d,g]=await Promise.all([get('data/data.json'),get('data/gold.json')]);document.getElementById('data').textContent=d;document.getElementById('golddata').textContent=g;
+  const s=document.createElement('script');s.src='app.js?v=1796628715';document.body.appendChild(s)}
+ catch(e){document.getElementById('livebar').hidden=false;document.getElementById('livebar').textContent='Could not load Gold Desk. Check your connection and reopen the app.'}})();
+</script>
+</body></html>
