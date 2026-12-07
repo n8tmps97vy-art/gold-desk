@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gold Desk</title>
-<meta name="theme-color" content="#1c1609"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Gold Desk">
+<meta name="theme-color" content="#0b1220"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Gold Desk">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -110,7 +110,8 @@ footer{font-size:13px;color:var(--mut)}
 @media(max-width:700px){.calt,.calt tbody{display:block;width:100%}.calt{border:0}.calt thead{display:none}.calt tr{display:grid;grid-template-columns:3.4em auto 1.2em minmax(0,1fr);gap:2px 8px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}.calt td{border:0!important;padding:0;background:none!important;box-shadow:none!important}.calt td.dt{display:none}.calt tr.dh{display:block;padding:0}.calt tr.dh td{display:block;padding:8px;background:var(--zone)!important;font:600 14px "Space Grotesk",sans-serif}.calt td.evn{grid-column:1/-1}.calt td.n{text-align:left;font-size:13px;color:var(--mut)}.calt td.n:empty{display:none}.calt td.ac:not(:empty)::before{content:"Actual ";font-weight:400;color:var(--mut)}.calt td.fc:not(:empty)::before{content:"Forecast "}.calt td.pv:not(:empty)::before{content:"Previous "}.calt td.n{grid-column:auto/span 2}}
 @media(min-width:701px){.calt tr.dh{display:none}}
 @media(prefers-reduced-motion:no-preference){.meter div{transition:flex-grow .6s ease}}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+</style><style id="trade-theme">:root,:root[data-theme]{color-scheme:dark;--bg:#0b1220;--ink:#e6edf7;--mut:#8b9bb6;--zone:#121b2e;--line:#22314d;--co:#3ea6ff;--on:#0b1220;--hi:#f0475a;--md:#f5a524;--lo:#5b6b86;--up:#22c55e;--dn:#f0475a}body{background:var(--bg)}.strip{background:linear-gradient(135deg,#0f1b33 0%,#13284f 60%,#0b1220 100%);color:#e6edf7;border-bottom:1px solid #22314d}.strip h1{color:#f5c451}.chip:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#3ea6ff}.live{background:#121b2e;color:#e6edf7;border-bottom:1px solid #22314d}.live button{background:#3ea6ff;color:#0b1220}.live .dot{background:#22c55e}.meter{color:#0b1220}.lv.now{border-left-color:#f5c451;background:#1b2a47;color:#f5c451}.lv.now .lk{color:#f5c451}</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <div class="live" id="livebar" hidden></div>
 <header class="strip"><div><h1>Gold Desk</h1><p>Only the news and calendar events that move XAU/USD, plus an AI read on gold.</p></div><div class="asof" id="asof"></div></header>
 <nav class="scroll" aria-label="Sections"><a href="#overview">Overview</a><a href="#hours">Market hours</a><a href="#headlines">Headlines</a><a href="#calendar">Calendar</a><a href="#gold">Gold outlook</a><a href="#planner">Trade planner</a><a href="#sources">Sources</a></nav>
@@ -186,7 +187,7 @@ footer{font-size:13px;color:var(--mut)}
 <script>
 (async()=>{const get=async(u)=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(u);return r.text()};
  try{const [d,g]=await Promise.all([get('data/data.json'),get('data/gold.json')]);document.getElementById('data').textContent=d;document.getElementById('golddata').textContent=g;
-  const s=document.createElement('script');s.src='app.js?v=1796628715';document.body.appendChild(s)}
+  const s=document.createElement('script');s.src='app.js?v=1796630273';document.body.appendChild(s)}
  catch(e){document.getElementById('livebar').hidden=false;document.getElementById('livebar').textContent='Could not load Gold Desk. Check your connection and reopen the app.'}})();
 </script>
 </body></html>
