@@ -197,7 +197,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
  document.querySelector('main').prepend(box);
  const load=iv=>{const w=document.getElementById('tvwrap');w.innerHTML='<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';
   const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
-  s.textContent=JSON.stringify({autosize:true,symbol:'OANDA:XAUUSD',interval:iv,timezone:'Europe/London',theme:'dark',style:'1',locale:'en',backgroundColor:'#0f182b',gridColor:'rgba(139,155,182,0.08)',hide_side_toolbar:true,hide_top_toolbar:true,allow_symbol_change:false,save_image:false,calendar:false,support_host:'https://www.tradingview.com'});
+  s.textContent=JSON.stringify({autosize:true,symbol:'OANDA:XAUUSD',interval:iv,timezone:'Europe/London',theme:'light',style:'1',locale:'en',backgroundColor:'#ffffff',gridColor:'rgba(15,23,42,0.06)',hide_side_toolbar:true,hide_top_toolbar:true,allow_symbol_change:false,save_image:false,calendar:false,support_host:'https://www.tradingview.com'});
   w.firstChild.appendChild(s)};
  let iv=localStorage.getItem('gd-iv')||'15';
  document.querySelectorAll('#tvint .chip').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.v===iv));b.onclick=()=>{iv=b.dataset.v;localStorage.setItem('gd-iv',iv);document.querySelectorAll('#tvint .chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));load(iv)}});
@@ -214,20 +214,20 @@ function levelsMap(){let host=document.getElementById('lvmap');
   const ps=L.map(l=>+l.p).concat(px?[px]:[]);let lo=Math.min(...ps),hi=Math.max(...ps);const pad=(hi-lo)*.06||10;lo-=pad;hi+=pad;
   const W=340,H=Math.max(260,L.length*30),y=p=>12+(hi-p)/(hi-lo)*(H-24);
   const s=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Key levels on a price scale with the current price marked'});
-  const col={R:'#f0475a',S:'#22c55e',P:'#f5a524'},name={R:'Resistance',S:'Support',P:'Pivot'};
+  const col={R:'#dc2626',S:'#16a34a',P:'#d97706'},name={R:'Resistance',S:'Support',P:'Pivot'};
   let lastY=-99;
   for(const l of L.slice().sort((a,b)=>b.p-a.p)){const yy=y(+l.p),g=svgEl('g',{class:'lvl'});
     g.appendChild(svgEl('title',{},`${Number(l.p).toLocaleString('en-GB')} ${name[l.k]||''}: ${l.d||''}`));
     g.appendChild(svgEl('rect',{x:0,y:yy-11,width:W,height:22,fill:'transparent'}));
-    g.appendChild(svgEl('line',{x1:86,x2:W-8,y1:yy,y2:yy,stroke:col[l.k]||'#5b6b86','stroke-width':2,'stroke-linecap':'round','stroke-dasharray':l.k==='P'?'6 5':''}));
+    g.appendChild(svgEl('line',{x1:86,x2:W-8,y1:yy,y2:yy,stroke:col[l.k]||'#94a3b8','stroke-width':2,'stroke-linecap':'round','stroke-dasharray':l.k==='P'?'6 5':''}));
     if(Math.abs(yy-lastY)>=13){g.appendChild(svgEl('text',{x:78,y:yy+4,'text-anchor':'end',class:'lt'},Number(l.p).toLocaleString('en-GB')));lastY=yy}
     s.appendChild(g)}
   if(px){const yy=y(px);const g=svgEl('g',{});g.appendChild(svgEl('title',{},'Price now '+px.toLocaleString('en-GB',{minimumFractionDigits:2})));
-    g.appendChild(svgEl('line',{x1:86,x2:W-8,y1:yy,y2:yy,stroke:'#f5c451','stroke-width':2}));
-    g.appendChild(svgEl('rect',{x:W-118,y:yy-13,width:110,height:26,rx:13,fill:'#f5c451'}));
+    g.appendChild(svgEl('line',{x1:86,x2:W-8,y1:yy,y2:yy,stroke:'#b7791f','stroke-width':2}));
+    g.appendChild(svgEl('rect',{x:W-118,y:yy-13,width:110,height:26,rx:13,fill:'#b7791f'}));
     g.appendChild(svgEl('text',{x:W-63,y:yy+5,'text-anchor':'middle',class:'pt'},px.toLocaleString('en-GB',{minimumFractionDigits:2})));s.appendChild(g)}
   host.replaceChildren(s);host.hidden=false;
-  if(!host.nextSibling||!host.nextSibling.classList||!host.nextSibling.classList.contains('lvkey')){const k=document.createElement('div');k.className='lvkey';k.innerHTML='<span><i style="background:#f0475a"></i>Resistance</span><span><i style="background:#f5a524"></i>Pivot</span><span><i style="background:#22c55e"></i>Support</span><span><i style="background:#f5c451"></i>Price now</span>';host.after(k)}}
+  if(!host.nextSibling||!host.nextSibling.classList||!host.nextSibling.classList.contains('lvkey')){const k=document.createElement('div');k.className='lvkey';k.innerHTML='<span><i style="background:#dc2626"></i>Resistance</span><span><i style="background:#d97706"></i>Pivot</span><span><i style="background:#16a34a"></i>Support</span><span><i style="background:#b7791f"></i>Price now</span>';host.after(k)}}
 
 // 3) This week's gold-moving US events by day and impact
 function weekRisk(){let host=document.getElementById('wkrisk');
@@ -237,22 +237,22 @@ function weekRisk(){let host=document.getElementById('wkrisk');
   const A=[...days.entries()].slice(0,6);if(!A.length){host.hidden=true;return}
   const mx=Math.max(...A.map(([,o])=>o.H+o.M),1),W=340,BH=120,bw=Math.min(40,(W-20)/A.length-14);
   const s=svgEl('svg',{viewBox:`0 0 ${W} ${BH+34}`,role:'img','aria-label':'High and medium impact events per day'});
-  s.appendChild(svgEl('line',{x1:0,x2:W,y1:BH,y2:BH,stroke:'#22314d','stroke-width':1}));
+  s.appendChild(svgEl('line',{x1:0,x2:W,y1:BH,y2:BH,stroke:'#e3e8f0','stroke-width':1}));
   A.forEach(([k,o],i)=>{const cx=10+(i+.5)*((W-20)/A.length),x=cx-bw/2,g=svgEl('g',{class:'wk'});
     g.appendChild(svgEl('title',{},`${k}: ${o.H} high, ${o.M} medium impact\n`+o.ev.slice(0,8).join('\n')));
     g.appendChild(svgEl('rect',{x:x-6,y:0,width:bw+12,height:BH+34,fill:'transparent'}));
     const hH=o.H/mx*(BH-18),hM=o.M/mx*(BH-18);
-    if(hH>0)g.appendChild(svgEl('rect',{x,y:BH-hH,width:bw,height:Math.max(hH,3),rx:4,fill:'#f0475a'}));
-    if(hM>0)g.appendChild(svgEl('rect',{x,y:BH-hH-hM-(hH>0?2:0),width:bw,height:Math.max(hM,3),rx:4,fill:'#f5a524'}));
+    if(hH>0)g.appendChild(svgEl('rect',{x,y:BH-hH,width:bw,height:Math.max(hH,3),rx:4,fill:'#dc2626'}));
+    if(hM>0)g.appendChild(svgEl('rect',{x,y:BH-hH-hM-(hH>0?2:0),width:bw,height:Math.max(hM,3),rx:4,fill:'#d97706'}));
     g.appendChild(svgEl('text',{x:cx,y:BH-hH-hM-8-(hH>0&&hM>0?2:0),'text-anchor':'middle',class:'vt'},String(o.H+o.M)));
     g.appendChild(svgEl('text',{x:cx,y:BH+20,'text-anchor':'middle',class:'dt'},k.split(' ')[0]));s.appendChild(g)});
-  const cap=document.createElement('p');cap.className='sub';cap.style.margin='0 0 8px';cap.textContent='Big gold-moving events per day';host.replaceChildren(cap,s);const k=document.createElement('div');k.className='lvkey';k.innerHTML='<span><i style="background:#f0475a"></i>High impact</span><span><i style="background:#f5a524"></i>Medium impact</span><span class="sub">Tap a bar for the events</span>';host.appendChild(k);host.hidden=false;
+  const cap=document.createElement('p');cap.className='sub';cap.style.margin='0 0 8px';cap.textContent='Big gold-moving events per day';host.replaceChildren(cap,s);const k=document.createElement('div');k.className='lvkey';k.innerHTML='<span><i style="background:#dc2626"></i>High impact</span><span><i style="background:#d97706"></i>Medium impact</span><span class="sub">Tap a bar for the events</span>';host.appendChild(k);host.hidden=false;
   host.querySelectorAll('g.wk').forEach(g=>g.addEventListener('click',()=>{const t=g.querySelector('title').textContent;let tip=host.querySelector('.tip');if(!tip){tip=document.createElement('div');tip.className='tip';host.appendChild(tip)}tip.textContent=t}))}
 
 // 4) Headline sentiment as a single stacked bar with counts (replaces the plain tilt text)
 function sentiment(){const b=D.news.filter(n=>n.tl==='B').length,r=D.news.filter(n=>n.tl==='R').length,n=D.news.length-b-r,t=Math.max(1,b+r+n);
   const box=document.getElementById('tiltbox');if(!box)return;
-  box.innerHTML=`<div class="senth"><strong>Headline sentiment for gold</strong><a href="#headlines">See headlines</a></div><div class="sbar" role="img" aria-label="${b} bullish, ${r} bearish, ${n} neutral headlines"><span style="flex:${b} 1 0;background:#22c55e" title="${b} bullish"></span><span style="flex:${n} 1 0;background:#3a4a66" title="${n} neutral"></span><span style="flex:${r} 1 0;background:#f0475a" title="${r} bearish"></span></div><div class="lvkey"><span><i style="background:#22c55e"></i>Bullish ${b}</span><span><i style="background:#3a4a66"></i>Neutral ${n}</span><span><i style="background:#f0475a"></i>Bearish ${r}</span><span class="sub">${Math.round(b/t*100)}% bullish</span></div>`}
+  box.innerHTML=`<div class="senth"><strong>Headline sentiment for gold</strong><a href="#headlines">See headlines</a></div><div class="sbar" role="img" aria-label="${b} bullish, ${r} bearish, ${n} neutral headlines"><span style="flex:${b} 1 0;background:#16a34a" title="${b} bullish"></span><span style="flex:${n} 1 0;background:#cbd5e1" title="${n} neutral"></span><span style="flex:${r} 1 0;background:#dc2626" title="${r} bearish"></span></div><div class="lvkey"><span><i style="background:#16a34a"></i>Bullish ${b}</span><span><i style="background:#cbd5e1"></i>Neutral ${n}</span><span><i style="background:#dc2626"></i>Bearish ${r}</span><span class="sub">${Math.round(b/t*100)}% bullish</span></div>`}
 
 const drawCharts=()=>{try{levelsMap()}catch(e){console.error(e)}try{weekRisk()}catch(e){console.error(e)}try{sentiment()}catch(e){console.error(e)}};
 drawCharts();
