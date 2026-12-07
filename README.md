@@ -6,4 +6,4 @@ A phone app (installable web app) for trading XAU/USD: live gold price every 30 
 - `data/gold.json`: the AI outlook, written by Claude. `data/extra.json`: headline tilt tags and actual figures, written by Claude.
 - `scripts/update.py` and `.github/workflows/update.yml`: refresh headlines and the calendar every few minutes and publish to GitHub Pages.
 
-Install: open the site on your phone, then Share > Add to Home Screen (iPhone) or menu > Install app (Android).
+Install: open https://n8tmps97vy-art.github.io/gold-desk/ on your phone, then Share > Add to Home Screen (iPhone) or menu > Install app (Android).
