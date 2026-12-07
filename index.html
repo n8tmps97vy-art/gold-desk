@@ -151,6 +151,30 @@ input[type=search],select,.pf input{border-radius:12px!important;background:#0f1
 .tabbar a.on{color:#3ea6ff;background:rgba(62,166,255,.12)}
 @media(min-width:900px){.tabbar{left:50%;right:auto;transform:translateX(-50%);width:440px}.hero{max-width:1308px;margin-left:auto;margin-right:auto}}
 section.band{scroll-margin-top:70px}
+/* charts */
+.chartband{padding-top:16px}
+.chartband .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:99px;background:#0b1220;border:1px solid #22314d}
+.seg .chip{min-height:32px;padding:0 12px;border:0;background:transparent;color:#8b9bb6;font:600 13px Inter,sans-serif;cursor:pointer}
+.seg .chip[aria-pressed=true]{background:#3ea6ff;color:#0b1220}
+.tvwrap{height:min(62vh,460px);border-radius:16px;overflow:hidden;background:#0f182b;border:1px solid #1f2d47}
+.tvsrc{margin:10px 0 0;font-size:12px}
+.lvmap,.wkrisk{margin:10px 0 6px;padding:12px;border-radius:16px;background:#0b1220;border:1px solid #1f2d47}
+.lvmap svg,.wkrisk svg{width:100%;height:auto;display:block;overflow:visible}
+.lvmap .lt{fill:#8b9bb6;font:600 12px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.lvmap .pt{fill:#0b1220;font:700 13px "Space Grotesk",sans-serif}
+.lvmap g.lvl:hover line{stroke-width:3}
+.wkrisk .vt{fill:#e6edf7;font:600 12px Inter,sans-serif}.wkrisk .dt{fill:#8b9bb6;font:600 12px Inter,sans-serif}
+.wkrisk g.wk{cursor:pointer}.wkrisk g.wk:hover rect[fill]:not([fill=transparent]){opacity:.85}
+.wkrisk .tip{margin-top:8px;padding:10px 12px;border-radius:12px;background:#16233d;font-size:12px;white-space:pre-line;color:#cfd9ea}
+.lvkey{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:#cfd9ea}
+.lvkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.lvkey .sub{color:var(--mut)}
+.tiltbox{margin:14px 0;padding:14px;border-radius:16px;background:#0b1220;border:1px solid #1f2d47}
+.senth{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:10px}.senth a{font-size:13px;color:#3ea6ff}
+.sbar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden}
+.sbar span{min-width:3px}
+.meter{border-radius:12px!important;gap:2px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <div class="live" id="livebar" hidden></div><div class="appbar"><div class="brand"><i aria-hidden="true"></i>Gold Desk</div><div class="st" id="appst"><b></b><span>Connecting</span></div></div>
@@ -236,7 +260,7 @@ section.band{scroll-margin-top:70px}
 <script>
 (async()=>{const get=async(u)=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(u);return r.text()};
  try{const [d,g]=await Promise.all([get('data/data.json'),get('data/gold.json')]);document.getElementById('data').textContent=d;document.getElementById('golddata').textContent=g;
-  const s=document.createElement('script');s.src='app.js?v=1796630501';document.body.appendChild(s)}
+  const s=document.createElement('script');s.src='app.js?v=1796630855';document.body.appendChild(s)}
  catch(e){document.getElementById('livebar').hidden=false;document.getElementById('livebar').textContent='Could not load Gold Desk. Check your connection and reopen the app.'}})();
 </script>
 </body></html>
