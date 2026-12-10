@@ -120,34 +120,6 @@ function renderCd(){const e=D.cal.find(x=>new Date(x.t)>new Date()&&x.i==='H'&&c
   el.innerHTML=`Next high impact: <strong>${esc(e.e)}</strong> (${esc(e.c)})<br><b>${dd?dd+'d ':''}${h}h ${String(mm).padStart(2,'0')}m</b>`}
 renderHours();renderCd();setInterval(()=>{renderHours();renderCd()},30000);
 
-// Trade planner
-{const $=id=>document.getElementById(id),F=['pcur','pbal','pfx','prisk','pent','pstop','ptp','poz'];let dir='buy';
- try{const s=JSON.parse(localStorage.getItem('gd-plan')||'{}');F.forEach(k=>{if(s[k]!=null)$(k).value=s[k]});if(s.dir)dir=s.dir}catch(e){}
- const v=k=>{const x=parseFloat(String($(k).value).replace(/,/g,''));return isFinite(x)?x:NaN};
- const fm=(x,d=2)=>x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
- const lv=(G.levels||[]).slice().sort((a,b)=>b.p-a.p);
- const qb=(id,target)=>{$(id).innerHTML=lv.map(l=>`<button type="button" data-p="${+l.p}">${esc(Number(l.p).toLocaleString('en-GB'))}</button>`).join('');$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){$(target).value=b.dataset.p;calc()}})};
- qb('qs','pstop');qb('qt','ptp');
- document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{dir=b.dataset.dir;calc()}));
- function calc(){
-  document.querySelectorAll('[data-dir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dir===dir)));
-  const gbp=$('pcur').value==='GBP';$('fxl').hidden=!gbp;
-  try{const s={dir};F.forEach(k=>s[k]=$(k).value);localStorage.setItem('gd-plan',JSON.stringify(s))}catch(e){}
-  const bal=v('pbal'),rk=v('prisk'),en=v('pent'),st=v('pstop'),tp=v('ptp'),oz=v('poz')||100,fx=gbp?v('pfx'):1,cur=gbp?'£':'$';
-  let warn='',rows=[];
-  if(!(bal>0&&rk>0&&en>0&&st>0)||(gbp&&!(fx>0))){$('olots').textContent='–';$('owarn').textContent='';$('okv').innerHTML='<span>Fill in balance, risk, entry and stop</span><span></span>';return}
-  if(dir==='buy'&&st>=en)warn='For a buy, the stop should be below entry.';
-  if(dir==='sell'&&st<=en)warn='For a sell, the stop should be above entry.';
-  if(tp>0&&((dir==='buy'&&tp<=en)||(dir==='sell'&&tp>=en)))warn=warn||'Take profit is on the wrong side of entry.';
-  const dist=Math.abs(en-st),riskAcc=bal*rk/100,riskUsd=riskAcc*fx,ozs=riskUsd/dist,lots=ozs/oz;
-  $('olots').textContent=fm(lots,lots<0.1?3:2)+' lots';$('owarn').textContent=warn||(lots<0.01?'That is below the usual 0.01 minimum lot size, so widen your risk or tighten your stop.':rk>2?'That is more than 2% of your account on one trade.':'');
-  rows.push(['Money at risk',cur+fm(riskAcc)],['Stop distance','$'+fm(dist)+' per oz'],['Position','≈ '+fm(ozs,1)+' oz'],['Value per $1 move',cur+fm(ozs/fx)]);
-  if(tp>0){const gain=Math.abs(tp-en)*ozs/fx;rows.push(['Target distance','$'+fm(Math.abs(tp-en))+' per oz'],['Potential profit',cur+fm(gain)],['Reward to risk','1 : '+fm(gain/riskAcc,2)])}
-  $('okv').innerHTML=rows.map(r=>`<span>${esc(r[0])}</span><span>${esc(r[1])}</span>`).join('');
- }
- $('pf').addEventListener('input',calc);$('pf').addEventListener('submit',e=>e.preventDefault());calc();
-}
-
 // Phone app: live price every 30 seconds, news and calendar every few minutes
 const bar=document.getElementById('livebar');
 const say=h=>{bar.innerHTML=h;bar.hidden=false};
@@ -206,7 +178,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
  let iv=localStorage.getItem('gd-iv')||'15';
  document.querySelectorAll('#tvint .chip').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.v===iv));b.onclick=()=>{iv=b.dataset.v;localStorage.setItem('gd-iv',iv);document.querySelectorAll('#tvint .chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));load(iv)}});
  load(iv);window.gdReloadChart=()=>load(iv);
- const tb=document.querySelector('.tabbar');if(tb&&!tb.querySelector('a[href="#chart"]')){const a=document.createElement('a');a.href='#chart';a.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7" rx="1"/><rect x="15" y="6" width="4" height="9" rx="1"/></svg>Chart';tb.insertBefore(a,tb.children[1]);tb.style.gridTemplateColumns='repeat(5,1fr)'}
+ const tb=document.querySelector('.tabbar');if(tb&&!tb.querySelector('a[href="#chart"]')){const a=document.createElement('a');a.href='#chart';a.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7" rx="1"/><rect x="15" y="6" width="4" height="9" rx="1"/></svg>Chart';tb.insertBefore(a,tb.children[1]);tb.style.gridTemplateColumns='repeat('+tb.children.length+',1fr)'}
 }
 
 // 2) Key levels map: levels on one price axis, with today's price marked

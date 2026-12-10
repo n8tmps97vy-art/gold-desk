@@ -260,11 +260,10 @@ section.band{scroll-margin-top:70px}
 <a href="#overview" class="on"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg>Gold</a>
 <a href="#headlines"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>News</a>
 <a href="#calendar"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Calendar</a>
-<a href="#planner"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Planner</a>
 </nav>
 
 <header class="strip"><div><h1>Gold Desk</h1><p>Only the news and calendar events that move XAU/USD, plus an AI read on gold.</p></div><div class="asof" id="asof"></div></header>
-<nav class="scroll" aria-label="Sections"><a href="#overview">Overview</a><a href="#hours">Market hours</a><a href="#headlines">Headlines</a><a href="#calendar">Calendar</a><a href="#gold">Gold outlook</a><a href="#planner">Trade planner</a><a href="#sources">Sources</a></nav>
+<nav class="scroll" aria-label="Sections"><a href="#overview">Overview</a><a href="#hours">Market hours</a><a href="#headlines">Headlines</a><a href="#calendar">Calendar</a><a href="#gold">Gold outlook</a><a href="#sources">Sources</a></nav>
 
 <main>
 <section class="band" id="overview">
@@ -298,32 +297,6 @@ section.band{scroll-margin-top:70px}
   <div class="scroll"><table class="calt"><colgroup><col style="width:7.5em"><col style="width:5.5em"><col style="width:4.5em"><col style="width:3.5em"><col><col style="width:6.5em"><col style="width:6.5em"><col style="width:6.5em"></colgroup><thead><tr><th>Date</th><th>Time (UK)</th><th>Cur.</th><th>Imp.</th><th>Event</th><th style="text-align:right">Actual</th><th style="text-align:right">Forecast</th><th style="text-align:right">Previous</th></tr></thead><tbody id="cal"></tbody></table></div>
 </section>
 
-<section class="band" id="planner">
-  <div class="row"><h2>Gold trade planner</h2></div>
-  <p class="sub" style="max-width:70ch">Size an XAU/USD trade before you place it: how many lots fit your risk, and what the reward is against the risk. Tap a key level to use it as your stop or target. Your entries stay on this device only. The numbers filled in to start are only an example.</p>
-  <div class="grid">
-    <form class="panel pf" id="pf" autocomplete="off">
-      <div class="seg" role="group" aria-label="Direction"><button type="button" class="chip" data-dir="buy" aria-pressed="true">Buy</button><button type="button" class="chip" data-dir="sell" aria-pressed="false">Sell</button></div>
-      <label>Account balance<span class="in"><select id="pcur" aria-label="Account currency"><option>USD</option><option>GBP</option></select><input id="pbal" inputmode="decimal" value="10000"></span></label>
-      <label id="fxl" hidden>GBP/USD rate (from your broker)<input id="pfx" inputmode="decimal" placeholder="e.g. 1.27"></label>
-      <label>Risk per trade (%)<input id="prisk" inputmode="decimal" value="1"></label>
-      <label>Entry price<input id="pent" inputmode="decimal" value="3700"></label>
-      <label>Stop loss<input id="pstop" inputmode="decimal" value="3650"></label>
-      <div class="quick" id="qs"></div>
-      <label>Take profit<input id="ptp" inputmode="decimal" value="3800"></label>
-      <div class="quick" id="qt"></div>
-      <label>Ounces per lot (check your broker)<input id="poz" inputmode="decimal" value="100"></label>
-    </form>
-    <div class="panel" aria-live="polite">
-      <p class="sub">Position size</p>
-      <div class="big num" id="olots">–</div>
-      <div id="owarn" class="warnline"></div>
-      <div class="kv" id="okv"></div>
-      <p class="warn">A planning aid, not advice. It ignores spread, slippage, swaps and commission, and lot sizes vary between brokers.</p>
-    </div>
-  </div>
-</section>
-
 <section class="band" id="sources">
   <footer>
     <p><strong>Sources.</strong> Headlines come from the public RSS feeds of FXStreet, Action Forex, Myfxbook and investingLive; each headline links to the original article. Last week's calendar comes from the Forex Factory weekly feed (impact levels are theirs). This week's calendar also comes from the Forex Factory weekly feed, with its own impact levels. Actual results are filled in where the headlines report them; the rest show once a source publishes them. The bullish or bearish gold tag on each headline and the "usually" notes in the calendar are Claude's read of the typical reaction, not a guarantee.</p>
@@ -337,7 +310,7 @@ section.band{scroll-margin-top:70px}
 <script>
 (async()=>{const get=async(u)=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(u);return r.text()};
  try{const [d,g]=await Promise.all([get('data/data.json'),get('data/gold.json')]);document.getElementById('data').textContent=d;document.getElementById('golddata').textContent=g;
-  const s=document.createElement('script');s.src='app.js?v=1796632902';document.body.appendChild(s)}
+  const s=document.createElement('script');s.src='app.js?v=1796945605';document.body.appendChild(s)}
  catch(e){document.getElementById('livebar').hidden=false;document.getElementById('livebar').textContent='Could not load Gold Desk. Check your connection and reopen the app.'}})();
 </script>
 </body></html>
