@@ -25,24 +25,23 @@ def get(url, timeout=20):
         return r.read()
 
 
-def summary(url):
-    """The publisher's own short summary of a story (its og/meta description), for reading in the app."""
+def feed_summary(it):
+    """Short summary the publisher puts in its own RSS item (FXStreet's summary field, else the description)."""
     import html
-    try:
-        page = get(url, timeout=12)[:400000].decode('utf-8', 'ignore')
-    except Exception as e:
-        print('summary failed', url, e)
-        return None
-    for pat in (r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)',
-                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:description',
-                r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)',
-                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']description'):
-        m = re.search(pat, page, re.I)
-        if m:
-            d = re.sub(r'\s+', ' ', html.unescape(m.group(1))).strip()
-            if len(d) > 40:
-                return d[:600]
-    return ''
+    txt = ''
+    for ch in it:
+        if ch.tag.endswith('summary') and (ch.text or '').strip():
+            txt = ch.text
+            break
+    if not txt:
+        txt = it.findtext('description') or ''
+    txt = re.sub(r'<[^>]+>', ' ', html.unescape(txt))
+    txt = re.sub(r'\s+', ' ', html.unescape(txt)).strip()
+    if len(txt) < 40 or txt.lower().startswith('read more on'):
+        return ''
+    if len(txt) > 700:
+        txt = txt[:700].rsplit(' ', 1)[0] + '…'
+    return txt
 
 
 def iso(d):
@@ -62,6 +61,7 @@ def main(site, out):
     news, cal = prev.get('news', []), prev.get('cal', [])
     have = {n['u'] for n in news}
     added = 0
+    sums = {}
     for src, feed in FEEDS:
         try:
             root = ET.fromstring(get(feed))
@@ -77,6 +77,8 @@ def main(site, out):
                 p = email.utils.parsedate_to_datetime(it.findtext('pubDate') or '')
             except Exception:
                 continue
+            if u.startswith('https://') and REL.search(t):
+                sums[u] = feed_summary(it)
             if not t or not u.startswith('https://') or u in have or not REL.search(t) or p is None:
                 continue
             if p.tzinfo is None:
@@ -87,14 +89,12 @@ def main(site, out):
     news = [n for n in news if REL.search(n['t'])]
     news.sort(key=lambda n: n['p'], reverse=True)
     news = news[:KEEP]
-    fetched = 0
+    filled = 0
     for n in news:
-        if 'd' in n or fetched >= 15:
-            continue
-        d = summary(n['u'])
-        fetched += 1
-        n['d'] = d or ''
-    print('summaries fetched', fetched)
+        if not n.get('d') and sums.get(n['u']):
+            n['d'] = sums[n['u']]
+            filled += 1
+    print('summaries filled', filled)
 
     now = dt.datetime.now(dt.timezone.utc)
     last = prev.get('calAt')
