@@ -27,8 +27,17 @@ const tf=document.getElementById('tf');tf.addEventListener('change',()=>renderNe
 function renderNews(){
   const term=q.value.trim().toLowerCase(),s=srcSel.value;
   const L=D.news.filter(n=>(!s||n.s===s)&&(!term||n.t.toLowerCase().includes(term))&&(!tf.value||(n.tl||'N')===tf.value)).sort((a,b)=>(b.c.includes('XAU')-a.c.includes('XAU'))||b.p.localeCompare(a.p));
-  document.getElementById('news').innerHTML=L.length?L.map(n=>`<li${n.fresh?' class="new"':''}><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener">${esc(n.t)}</a><div class="meta">${esc(n.s)} · ${esc(ago(n.p))}${n.tl?` · <span class="tilt ${n.tl==='B'?'b':'r'}">${n.tl==='B'?'&#9650; Bullish gold':'&#9660; Bearish gold'}</span>`:''}</div></li>`).join(''):'<li class="empty">No headlines match these filters.</li>';
+  document.getElementById('news').innerHTML=L.length?L.map(n=>`<li${n.fresh?' class="new"':''} data-u="${esc(n.u)}"><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener" aria-expanded="false">${esc(n.t)}</a><div class="meta">${esc(n.s)} · ${esc(ago(n.p))}${n.tl?` · <span class="tilt ${n.tl==='B'?'b':'r'}">${n.tl==='B'?'&#9650; Bullish gold':'&#9660; Bearish gold'}</span>`:''}</div></li>`).join(''):'<li class="empty">No headlines match these filters.</li>';
 }
+// Tap a headline to read it here: publisher's summary + what it means for gold, with an optional link out
+document.getElementById('news').addEventListener('click',ev=>{const a=ev.target.closest('li[data-u] > a');if(!a)return;ev.preventDefault();
+  const li=a.parentNode,open=li.querySelector('.nx');if(open){open.remove();a.setAttribute('aria-expanded','false');return}
+  const n=D.news.find(x=>x.u===li.dataset.u);if(!n)return;
+  const tl=n.tl==='B'?'Our read: <b class="tilt b">&#9650; bullish for gold</b>.':n.tl==='R'?'Our read: <b class="tilt r">&#9660; bearish for gold</b>.':'';
+  const d=document.createElement('div');d.className='nx';
+  d.innerHTML=(n.d?`<p>${esc(n.d)}</p>`:`<p class="mut">No summary is available for this story yet.</p>`)+(tl?`<p>${tl}</p>`:'')+
+    `<p class="nxl"><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener">Read the full story on ${esc(n.s)} &#8599;</a></p>`;
+  li.appendChild(d);a.setAttribute('aria-expanded','true')});
 function calOk(e){return e.c==='USD'||e.c==='All'||/Rate Decision|Cash Rate|Overnight Rate|Policy Rate|Funds Rate|ECB|BOJ|BoJ/.test(e.e)||(e.c==='CNY'&&/CPI|Trade/.test(e.e))}
 function num(v){const m=String(v).replace(/,/g,'').match(/-?\d+(\.\d+)?/);if(!m)return null;let x=parseFloat(m[0]);const u=String(v).slice(-1).toUpperCase();if(u==='K')x*=1e3;if(u==='M')x*=1e6;if(u==='B')x*=1e9;if(u==='T')x*=1e12;return x}
 function tone(e){if(!e.a||!e.f)return'';const a=num(e.a),f=num(e.f);if(a===null||f===null||a===f)return'';const inv=/Unemployment|Claims|Jobless/i.test(e.e);return (a>f)!==inv?'good':'bad'}
@@ -153,8 +162,8 @@ async function tickData(){
   try{const r=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const nd=await r.json();
       const have=new Set(D.news.map(n=>n.u));let added=0;
       for(const n of nd.news||[]){if(!n||typeof n.t!=='string'||!/^https:\/\//.test(n.u||'')){continue}
-        const old=D.news.find(x=>x.u===n.u);if(old){if(n.tl)old.tl=n.tl;continue}
-        const c=classify({s:String(n.s),t:n.t,u:n.u,p:String(n.p),tl:n.tl,fresh:have.size>0});if(c.rel){D.news.push(c);have.add(n.u);added++}}
+        const old=D.news.find(x=>x.u===n.u);if(old){if(n.tl)old.tl=n.tl;if(n.d&&!old.d)old.d=String(n.d).slice(0,600);continue}
+        const c=classify({s:String(n.s),t:n.t,u:n.u,p:String(n.p),tl:n.tl,d:n.d?String(n.d).slice(0,600):'',fresh:have.size>0});if(c.rel){D.news.push(c);have.add(n.u);added++}}
       D.news.sort((a,b)=>b.p.localeCompare(a.p));D.news=D.news.slice(0,150);
       if(Array.isArray(nd.cal)&&nd.cal.length)D.cal=nd.cal;
       now=new Date();render();drawCharts();lastData=Date.now()}}catch(e){}

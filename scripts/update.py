@@ -25,6 +25,26 @@ def get(url, timeout=20):
         return r.read()
 
 
+def summary(url):
+    """The publisher's own short summary of a story (its og/meta description), for reading in the app."""
+    import html
+    try:
+        page = get(url, timeout=12)[:400000].decode('utf-8', 'ignore')
+    except Exception as e:
+        print('summary failed', url, e)
+        return None
+    for pat in (r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)',
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:description',
+                r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)',
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']description'):
+        m = re.search(pat, page, re.I)
+        if m:
+            d = re.sub(r'\s+', ' ', html.unescape(m.group(1))).strip()
+            if len(d) > 40:
+                return d[:600]
+    return ''
+
+
 def iso(d):
     return d.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -67,6 +87,14 @@ def main(site, out):
     news = [n for n in news if REL.search(n['t'])]
     news.sort(key=lambda n: n['p'], reverse=True)
     news = news[:KEEP]
+    fetched = 0
+    for n in news:
+        if 'd' in n or fetched >= 15:
+            continue
+        d = summary(n['u'])
+        fetched += 1
+        n['d'] = d or ''
+    print('summaries fetched', fetched)
 
     now = dt.datetime.now(dt.timezone.utc)
     last = prev.get('calAt')

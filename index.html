@@ -84,6 +84,7 @@ nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--zone)}
 .news li{break-inside:avoid;padding:12px 0;border-top:1px solid var(--line)}
 .news a{font-weight:600;text-decoration:none;line-height:1.35}.news a:hover{text-decoration:underline}
 .news .meta{font-size:13px;color:var(--mut);margin-top:4px}
+.news .nx{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:14px;line-height:1.5}.news .nx p{margin:0 0 8px}.news .nx p:last-child{margin:0}.news .nx .mut{color:var(--mut)}.news .nx .nxl a{font-weight:600;color:var(--md)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .row h2{margin:0;font-size:26px}
 input[type=search],select{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -289,6 +290,7 @@ section.band{scroll-margin-top:70px}
 
 <section class="band" id="headlines">
   <div class="row"><h2>Gold headlines</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="q" placeholder="Search headlines" aria-label="Search headlines"><select id="src" aria-label="Source"></select><select id="tf" aria-label="Gold tilt"><option value="">Any gold tilt</option><option value="B">Bullish for gold</option><option value="R">Bearish for gold</option><option value="N">Neutral</option></select></div></div>
+  <p class="sub" style="margin:0 0 4px">Tap a headline to read its summary here.</p>
   <ul class="news" id="news"></ul>
 </section>
 
@@ -310,7 +312,7 @@ section.band{scroll-margin-top:70px}
 <script>
 (async()=>{const get=async(u)=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(u);return r.text()};
  try{const [d,g]=await Promise.all([get('data/data.json'),get('data/gold.json')]);document.getElementById('data').textContent=d;document.getElementById('golddata').textContent=g;
-  const s=document.createElement('script');s.src='app.js?v=1796945718';document.body.appendChild(s)}
+  const s=document.createElement('script');s.src='app.js?v=1796945941';document.body.appendChild(s)}
  catch(e){document.getElementById('livebar').hidden=false;document.getElementById('livebar').textContent='Could not load Gold Desk. Check your connection and reopen the app.'}})();
 </script>
 </body></html>
