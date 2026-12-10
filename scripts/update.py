@@ -16,7 +16,7 @@ FEEDS = [
     ('Myfxbook', 'https://www.myfxbook.com/rss/latest-forex-news'),
 ]
 FF = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
-REL = re.compile(r"\b(Gold|XAU|Silver|XAG|US|U\.S|USD|Dollar|Fed|FOMC|payrolls|NFP|Nonfarm|Treasury|UoM|safe.haven|risk.off|yields?|inflation|Hormuz|geopolit|central banks?|rate hike|Bitcoin|Week Ahead|main events|Jobs Friday)\b", re.I)
+REL = re.compile(r"\b(Gold|XAU|XAUUSD|XAU/USD|bullion|precious metals?)\b", re.I)  # gold news only (Zaff, 10 Dec)
 KEEP = 150
 
 
@@ -64,6 +64,7 @@ def main(site, out):
             news.append({'s': src, 't': t[:300], 'u': u, 'p': iso(p)})
             have.add(u)
             added += 1
+    news = [n for n in news if REL.search(n['t'])]
     news.sort(key=lambda n: n['p'], reverse=True)
     news = news[:KEEP]
 

@@ -288,7 +288,7 @@ section.band{scroll-margin-top:70px}
 </section>
 
 <section class="band" id="headlines">
-  <div class="row"><h2>Headlines</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="q" placeholder="Search headlines" aria-label="Search headlines"><select id="src" aria-label="Source"></select><select id="tf" aria-label="Gold tilt"><option value="">Any gold tilt</option><option value="B">Bullish for gold</option><option value="R">Bearish for gold</option><option value="N">Neutral</option></select></div></div>
+  <div class="row"><h2>Gold headlines</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="q" placeholder="Search headlines" aria-label="Search headlines"><select id="src" aria-label="Source"></select><select id="tf" aria-label="Gold tilt"><option value="">Any gold tilt</option><option value="B">Bullish for gold</option><option value="R">Bearish for gold</option><option value="N">Neutral</option></select></div></div>
   <ul class="news" id="news"></ul>
 </section>
 
@@ -310,7 +310,7 @@ section.band{scroll-margin-top:70px}
 <script>
 (async()=>{const get=async(u)=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(u);return r.text()};
  try{const [d,g]=await Promise.all([get('data/data.json'),get('data/gold.json')]);document.getElementById('data').textContent=d;document.getElementById('golddata').textContent=g;
-  const s=document.createElement('script');s.src='app.js?v=1796945605';document.body.appendChild(s)}
+  const s=document.createElement('script');s.src='app.js?v=1796945718';document.body.appendChild(s)}
  catch(e){document.getElementById('livebar').hidden=false;document.getElementById('livebar').textContent='Could not load Gold Desk. Check your connection and reopen the app.'}})();
 </script>
 </body></html>

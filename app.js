@@ -5,8 +5,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const safeUrl=u=>/^https:\/\//.test(u)?u:'#';
 const CC=['USD','EUR','GBP','JPY','AUD','CAD','CHF','NZD','CNY','XAU'];
 const KW={USD:/\b(US|U\.S|USD|Dollar|Fed|FOMC|payrolls|NFP|Nonfarm|Treasury|UoM)\b/i,EUR:/\b(EUR|Euro|ECB|Eurozone|German|DAX|Lagarde|Nagel|CAC)\b/i,GBP:/\b(GBP|Pound|Sterling|BoE|UK|FTSE)\b/i,JPY:/\b(JPY|Yen|BoJ|Japan)/i,AUD:/\b(AUD|Australian|RBA|Aussie)\b/i,CAD:/\b(CAD|Canad|BoC|loonie)/i,CHF:/\b(CHF|Swiss|SNB)\b/i,NZD:/\b(NZD|RBNZ|Kiwi|New Zealand)\b/i,CNY:/\b(CNY|Yuan|China|Chinese|PBoC)\b/i,XAU:/\b(Gold|XAU|Silver|XAG)\b/i};
+const GOLDN=/\b(Gold|XAU|XAUUSD|XAU\/USD|bullion|precious metals?)\b/i;
 const RISK=/\b(safe.haven|risk.off|yields?|inflation|Hormuz|geopolit|central banks?|rate hike|Bitcoin|Week Ahead|main events|Jobs Friday)\b/i;
-const classify=n=>{n.c=CC.filter(c=>KW[c].test(n.t));n.rel=!!n.tl||n.c.includes('XAU')||n.c.includes('USD')||RISK.test(n.t);return n};
+const classify=n=>{n.c=CC.filter(c=>KW[c].test(n.t));n.rel=GOLDN.test(n.t);return n};
 D.news.forEach(classify);
 D.news=D.news.filter(n=>n.rel);
 let imp=new Set(['H','M']),past=false;
