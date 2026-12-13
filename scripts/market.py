@@ -73,7 +73,9 @@ def main():
         try:
             j = json.loads(get('https://xaus.com/api/v1/spot?compact=1'))
             spot = float(j.get('spot_usd_oz') or j['xau']['price'])
-            if time.time() - g['bars'][-1][0] < 30 * 60:
+            wd, hr = NOW.weekday(), NOW.hour
+            closed = wd == 5 or (wd == 6 and hr < 22) or (wd == 4 and hr >= 22)  # weekend: both are Friday closes
+            if time.time() - g['bars'][-1][0] < 30 * 60 or closed:
                 g['basis'] = round(g['bars'][-1][3] - spot, 2)
                 g['basisAt'] = out['at']
             print('spot', spot, 'basis', g.get('basis'))
