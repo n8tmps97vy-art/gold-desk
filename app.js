@@ -113,7 +113,7 @@ function num(v){const m=String(v).replace(/,/g,'').match(/-?\d+(\.\d+)?/);if(!m)
 function tone(e){if(!e.a||!e.f)return'';const a=num(e.a),f=num(e.f);if(a===null||f===null||a===f)return'';const inv=/Unemployment|Claims|Jobless/i.test(e.e);return (a>f)!==inv?'good':'bad'}
 function renderCal(){
   let rows='',lastD='',lastT='',nextDone=false;
-  const L=D.cal.filter(e=>imp.has(e.i)&&calOk(e)&&(!gmOn||isGM(e))&&(past||new Date(e.t)>=startToday()));
+  const L=D.cal.filter(e=>calOk(e)&&(gmOn?isGM(e)&&(imp.has(e.i)||/Speaks/.test(e.e)):imp.has(e.i))&&(past||new Date(e.t)>=startToday()));
   const IMP={H:'High',M:'Medium',L:'Low'};
   for(const e of L){const d=new Date(e.t),k=fmtD(d),tm=fmtT(d),nd=k!==lastD;
     if(nd){rows+=`<tr class="dh"><td colspan="8">${esc(k)}</td></tr>`;lastT=''}
