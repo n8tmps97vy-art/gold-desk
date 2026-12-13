@@ -24,10 +24,80 @@ const srcSel=document.getElementById('src');
 srcSel.innerHTML='<option value="">All sources</option>'+[...new Set(D.news.map(n=>n.s))].map(s=>`<option>${esc(s)}</option>`).join('');
 const tf=document.getElementById('tf');tf.addEventListener('change',()=>renderNews());const q=document.getElementById('q');q.addEventListener('input',()=>renderNews());srcSel.addEventListener('change',()=>renderNews());
 
+// ---- Gold-trader extras (13 Dec): topics + dedupe for news, gold movers, actual reads, no-trade warning, why line, briefs, sessions, size calc
+const ls={g(k){try{return localStorage.getItem(k)}catch(e){return null}},s(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const TOP=[['Fed',/\b(Fed|FOMC|Powell|rate (cut|hike)s?|Fed's|Federal Reserve)\b/i,'h'],['Inflation',/\b(CPI|PCE|PPI|inflation)\b/i,'h'],['Jobs',/\b(NFP|Nonfarm|Non-Farm|payrolls?|jobs|jobless|unemployment|labou?r market)\b/i,'h'],
+ ['Geopolitics',/\b(war|Iran|Israel|Russia|Ukraine|Gaza|Middle East|geopolitic\w*|sanctions?|conflict|tariffs?|missiles?|attacks?|safe[- ]haven)\b/i,'h'],
+ ['Central banks',/\b(central banks?|PBoC|RBI|reserves|official sector|gold purchases|gold buying)\b/i,'m'],['Dollar',/\b(dollar|USD|DXY|greenback)\b/i,'m'],['Yields',/\b(yields?|Treasur(y|ies)|bonds?)\b/i,'m']];
+const topics=n=>TOP.filter(t=>t[1].test(n.t)).map(t=>t[0]);
+const TOPI=Object.fromEntries(TOP.map(t=>[t[0],t[2]]));
+const STOPW=new Set('the and for with from its after amid gold xau usd xau/usd price prices forecast today news says said into over under near'.split(' '));
+const wset=t=>new Set(t.toLowerCase().replace(/[^a-z0-9$.%]+/g,' ').split(' ').filter(w=>w.length>2&&!STOPW.has(w)));
+const jac=(a,b)=>{let i=0;for(const x of a)if(b.has(x))i++;return i/Math.max(1,a.size+b.size-i)};
+let DUPS=new Map();
+function dedupe(L){const out=[];DUPS=new Map();for(const n of L){const w=wset(n.t),tn=new Date(n.p);
+  const hit=out.find(o=>Math.abs(new Date(o.n.p)-tn)<12*36e5&&jac(o.w,w)>=0.5);if(hit)hit.dup.push(n);else out.push({n,w,dup:[]})}
+  for(const o of out)DUPS.set(o.n.u,o.dup);return out}
+const GM=/CPI|Non-Farm|Nonfarm|NFP|Unemployment Rate|PCE|FOMC|Federal Funds|Fed Chair|Powell|Fed Governor|Fed .*Speaks|Interest Rate Decision/i;
+let gmOn=ls.g('gd-gm')!=='0';
+const isGM=e=>e.c==='USD'&&GM.test(e.e);
+function goldRead(e){if(e.c!=='USD'||!e.a||!e.f)return'';const a=num(e.a),f=num(e.f);if(a===null||f===null||a===f)return'';const g=goldRx(e);if(!g||/tone/.test(g))return'';return (a>f)===/usually lifts/.test(g)?'B':'R'}
+const relT=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<60?m+' min':m<1440?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':Math.floor(m/1440)+'d '+Math.floor(m%1440/60)+'h'};
+function renderNotrade(){const el=document.getElementById('notrade');if(!el)return;const t=Date.now(),H=D.cal.filter(e=>e.i==='H'&&e.c==='USD');
+  const at=(L)=>{const d=+new Date(L[0].t);return [d,L.filter(e=>+new Date(e.t)===d).map(e=>e.e).join(', ')]};
+  const near=H.filter(e=>Math.abs(new Date(e.t)-t)<=15*6e4),soon=H.filter(e=>{const d=new Date(e.t)-t;return d>15*6e4&&d<=60*6e4});let h='';
+  if(near.length){const [d,nm]=at(near);h+=`<div class="notrade red" role="alert"><b>&#9888; No-trade zone.</b> ${esc(nm)} ${d>t?'at':'was released at'} ${esc(fmtT(new Date(d)))} UK. Spreads widen and gold can jump around high-impact news. Safer to wait until ${esc(fmtT(new Date(d+15*6e4)))}.</div>`}
+  else if(soon.length){const [d,nm]=at(soon);h+=`<div class="notrade amb"><b>Heads up:</b> ${esc(nm)} at ${esc(fmtT(new Date(d)))} UK, in ${esc(relT(d-t))}. The no-trade window starts 15 minutes before.</div>`}
+  for(const e of D.cal.filter(e=>{const d=t-new Date(e.t);return d>=0&&d<=120*6e4&&goldRead(e)})){const b=goldRead(e)==='B';
+    h+=`<div class="notrade ${b?'grn':'red'}"><b>Just out:</b> ${esc(e.e)} ${esc(e.a)} vs ${esc(e.f)} forecast. That usually reads as <b>${b?'&#9650; bullish':'&#9660; bearish'} for gold</b>.</div>`}
+  el.innerHTML=h;el.hidden=!h}
+let M=null,TICKS=[];
+function whyText(){const w=lastG.why;if(w&&w.t&&Date.now()-new Date(w.at)<4*36e5)return{t:w.t,s:'AI summary, '+fmtT(new Date(w.at))+' UK'};
+  const px=G.price;if(!px||!(px.price>0))return null;const bits=[];
+  if(M&&M.dxy)bits.push(`the dollar index is ${M.dxy.chg>=0?'up':'down'} ${Math.abs(M.dxy.pct).toFixed(2)}%`);
+  if(M&&M.us10)bits.push(`US 10-year yields are ${M.us10.chg>=0?'up':'down'} ${Math.round(Math.abs(M.us10.chg)*100)} bp`);
+  const top=D.news.slice().sort((a,b)=>b.p.localeCompare(a.p)).find(n=>n.tl&&Date.now()-new Date(n.p)<24*36e5);
+  let t=`Gold is ${+px.chg>=0?'up':'down'} ${Math.abs(+px.pct).toFixed(2)}% today`+(bits.length?' while '+bits.join(' and '):'')+'.';if(top)t+=` Latest: “${top.t}”`;return{t,s:'Built from live data'}}
+function renderWhy(){const w=whyText();for(const id of ['gwhy','hwhy']){const el=document.getElementById(id);if(!el)continue;el.hidden=!w;if(w)el.innerHTML=`<b>Why gold is moving:</b> ${esc(w.t)} <small>${esc(w.s)}</small>`}}
+function renderBrief(){const el=document.getElementById('briefp');if(!el)return;const g=lastG,ukDay=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:TZ});let h='';
+  const blk=(o,title)=>`<h2>${title}</h2><p class="sub">Written ${esc(new Date(o.at).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:TZ}))} UK</p><ul>${o.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  if(g.brief&&Array.isArray(g.brief.items)&&ukDay(g.brief.at)===ukDay(Date.now()))h+=blk(g.brief,'Morning brief');
+  if(g.weekly&&Array.isArray(g.weekly.items)&&Date.now()-new Date(g.weekly.at)<8*864e5)h+=blk(g.weekly,'Week ahead for gold');
+  if(h)h+='<p class="warn">AI-written from fetched headlines and data. Not financial advice.</p>';el.innerHTML=h;el.hidden=!h}
+// sessions in UK time (minutes): Asia 23:00-08:00, London 08:00-16:30, New York 13:30-22:00; trading day 23:00-22:00
+const ukParts=t=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t)),g=k=>p.find(x=>x.type===k).value;return{d:g('year')+'-'+g('month')+'-'+g('day'),m:+g('hour')*60+ +g('minute')}};
+const nextDay=d=>new Date(Date.parse(d+'T12:00Z')+864e5).toISOString().slice(0,10);
+const SESS=[['Asia',23*60,8*60],['London',8*60,16*60+30],['New York',13*60+30,22*60]];
+function sessKey(t,[,o,c]){const u=ukParts(t);if(o>c){if(u.m>=o)return nextDay(u.d);if(u.m<c)return u.d;return null}return u.m>=o&&u.m<c?u.d:null}
+const dayKey=t=>{const u=ukParts(t);return u.m>=23*60?nextDay(u.d):u.d};
+function renderMarket(){const el=document.getElementById('mkt');if(!el||!M)return;let h='';
+  const Q=[['dxy','Dollar index (DXY)',v=>v.toFixed(2),c=>(c>=0?'+':'')+c.toFixed(2)],['us10','US 10-year yield',v=>v.toFixed(2)+'%',c=>(c>=0?'+':'')+Math.round(c*100)+' bp'],['real10','10-year real yield',v=>v.toFixed(2)+'%',c=>(c>=0?'+':'')+Math.round(c*100)+' bp']];
+  const qs=Q.filter(q=>M[q[0]]);
+  if(qs.length)h+='<div class="q3">'+qs.map(([k,n,fv,fc])=>{const o=M[k],up=o.chg>0,fl=o.chg===0;return `<div class="q"><small>${n}</small><b class="num">${esc(fv(o.v))}</b><span class="${fl?'':up?'dn':'up'}">${fl?'unch':(up?'&#9650; ':'&#9660; ')+esc(fc(o.chg))}</span><small>${esc(o.src)}${/daily close/.test(o.src)?', '+esc(o.at):''}</small></div>`}).join('')+'</div><p class="sub">Rising dollar or yields are usually a headwind for gold (shown red); falling is usually a tailwind (green).</p>';
+  let bars=(M.gold&&M.gold.bars||[]).map(b=>[b[0]*1000,b[1],b[2],b[3]]);
+  if(bars.length){let off=0;if(M.gold.kind==='futures'){const lb=bars[bars.length-1],px=G.price;if(px&&px.live&&Date.now()-lb[0]<45*6e4)off=lb[3]-px.price;else if(typeof M.gold.basis==='number')off=M.gold.basis;else bars=[]}
+   if(bars.length){const last=bars[bars.length-1][0];for(const k of TICKS)if(k[0]>last)bars.push([k[0],k[1],k[1],k[1]]);if(off)bars=bars.map(b=>[b[0],b[1]-off,b[2]-off,b[3]-off]);
+    const nowT=Date.now(),fmt=v=>v.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}),rows=[];
+    const hl=L=>L.length?[Math.max(...L.map(b=>b[1])),Math.min(...L.map(b=>b[2]))]:null;
+    for(const s of SESS){const keys=bars.map(b=>sessKey(b[0],s));const k=keys.filter(Boolean).pop();if(!k)continue;const r=hl(bars.filter((b,i)=>keys[i]===k));
+      const live=sessKey(nowT,s)===k&&nowT-bars[bars.length-1][0]<30*6e4;rows.push([s[0]+(live?'':' (last)'),r,live])}
+    const dk=bars.map(b=>dayKey(b[0])),cur=dayKey(nowT),today=hl(bars.filter((b,i)=>dk[i]===cur)),prevK=dk.filter(k=>k<cur).pop(),prev=prevK?hl(bars.filter((b,i)=>dk[i]===prevK)):null;
+    if(today)rows.push(['Today so far',today,true]);if(prev)rows.push(['Prior day',prev,false]);
+    h+='<h3>Session highs and lows</h3><table class="sess"><thead><tr><th>Session</th><th>High</th><th>Low</th><th>Range</th></tr></thead><tbody>'+rows.map(([n,r,l])=>`<tr${l?' class="on"':''}><td>${esc(n)}</td><td class="num">${fmt(r[0])}</td><td class="num">${fmt(r[1])}</td><td class="num">${(r[0]-r[1]).toFixed(2)}</td></tr>`).join('')+'</tbody></table>';
+    const p=(G.price&&G.price.price)||bars[bars.length-1][3],b0=Math.floor(p/50)*50,rn=[b0-50,b0,b0+50,b0+100];
+    h+=`<p class="rn"><b>Round numbers:</b> ${rn.map(x=>`<span class="${x%100?'':'r100'}${x<p?' below':' above'}">${x.toLocaleString('en-GB')}</span>`).join(' ')}</p>`;
+    h+=`<p class="sub">UK time: Asia 23:00–08:00, London 08:00–16:30, New York 13:30–22:00. From ${esc(M.gold.src)} 15-minute ${M.gold.kind==='futures'?'futures bars shifted to spot':'bars'} plus the live price; a “last” session has ended. Bars updated ${esc(fmtT(new Date(Date.parse(M.at))))} UK.</p>`}}
+  el.querySelector('.mb').innerHTML=h||'<p class="sub">Market data is not available right now.</p>';el.hidden=false}
+function calcSize(){const v=id=>parseFloat(document.getElementById(id).value),b=v('cb'),r=v('cr'),s=v('cs'),l=v('cl')||100,o=document.getElementById('cres');
+  for(const id of['cb','cr','cs','cl'])ls.s('gd-'+id,document.getElementById(id).value);
+  if(!(b>0&&r>0&&s>0)){o.innerHTML='Enter your balance, risk and stop distance.';return}
+  const risk=b*r/100,oz=risk/s,lots=Math.floor(oz/l*100)/100;
+  o.innerHTML=`Risk <b>$${risk.toLocaleString('en-GB',{maximumFractionDigits:2})}</b> on a $${s} stop = <b>${oz.toLocaleString('en-GB',{maximumFractionDigits:1})} oz</b> = <b>${lots.toFixed(2)} lots</b>${lots===0?' (below 0.01 lot: risk is too small for this stop)':''}`}
 function renderNews(){
-  const term=q.value.trim().toLowerCase(),s=srcSel.value;
-  const L=D.news.filter(n=>(!s||n.s===s)&&(!term||n.t.toLowerCase().includes(term))&&(!tf.value||(n.tl||'N')===tf.value)).sort((a,b)=>(b.c.includes('XAU')-a.c.includes('XAU'))||b.p.localeCompare(a.p));
-  document.getElementById('news').innerHTML=L.length?L.map(n=>`<li${n.fresh?' class="new"':''} data-u="${esc(n.u)}"><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener" aria-expanded="false">${esc(n.t)}</a><div class="meta">${esc(n.s)} · ${esc(ago(n.p))}${n.tl?` · <span class="tilt ${n.tl==='B'?'b':'r'}">${n.tl==='B'?'&#9650; Bullish gold':'&#9660; Bearish gold'}</span>`:''}</div></li>`).join(''):'<li class="empty">No headlines match these filters.</li>';
+  const term=q.value.trim().toLowerCase(),s=srcSel.value,tpv=document.getElementById('tp').value;
+  const L=D.news.filter(n=>(!s||n.s===s)&&(!term||n.t.toLowerCase().includes(term))&&(!tf.value||(n.tl||'N')===tf.value)&&(!tpv||topics(n).includes(tpv))).sort((a,b)=>b.p.localeCompare(a.p));
+  const C=dedupe(L);
+  document.getElementById('news').innerHTML=C.length?C.map(({n,dup})=>`<li${n.fresh?' class="new"':''} data-u="${esc(n.u)}"><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener" aria-expanded="false">${esc(n.t)}</a><div class="meta">${esc(n.s)} · ${esc(ago(n.p))}${n.tl?` · <span class="tilt ${n.tl==='B'?'b':'r'}">${n.tl==='B'?'&#9650; Bullish gold':'&#9660; Bearish gold'}</span>`:''}${topics(n).map(t=>`<span class="tg ${TOPI[t]}">${esc(t)}</span>`).join('')}${dup.length?`<span class="dup">+${dup.length} similar</span>`:''}</div></li>`).join(''):'<li class="empty">No headlines match these filters.</li>';
 }
 // Tap a headline to read it here: publisher's summary + what it means for gold, with an optional link out
 document.getElementById('news').addEventListener('click',ev=>{const a=ev.target.closest('li[data-u] > a');if(!a)return;ev.preventDefault();
@@ -36,29 +106,29 @@ document.getElementById('news').addEventListener('click',ev=>{const a=ev.target.
   const tl=n.tl==='B'?'Our read: <b class="tilt b">&#9650; bullish for gold</b>.':n.tl==='R'?'Our read: <b class="tilt r">&#9660; bearish for gold</b>.':'';
   const d=document.createElement('div');d.className='nx';
   d.innerHTML=(n.d?`<p>${esc(n.d)}</p>`:`<p class="mut">No summary is available for this story yet.</p>`)+(tl?`<p>${tl}</p>`:'')+
-    `<p class="nxl"><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener">Read the full story on ${esc(n.s)} &#8599;</a></p>`;
+    `<p class="nxl"><a href="${esc(safeUrl(n.u))}" target="_blank" rel="noopener">Read the full story on ${esc(n.s)} &#8599;</a></p>`+((DUPS.get(n.u)||[]).length?`<p class="mut">Also reported:</p><ul>${DUPS.get(n.u).map(x=>`<li><a href="${esc(safeUrl(x.u))}" target="_blank" rel="noopener">${esc(x.s)}: ${esc(x.t)}</a></li>`).join('')}</ul>`:'');
   li.appendChild(d);a.setAttribute('aria-expanded','true')});
 function calOk(e){return e.c==='USD'||e.c==='All'||/Rate Decision|Cash Rate|Overnight Rate|Policy Rate|Funds Rate|ECB|BOJ|BoJ/.test(e.e)||(e.c==='CNY'&&/CPI|Trade/.test(e.e))}
 function num(v){const m=String(v).replace(/,/g,'').match(/-?\d+(\.\d+)?/);if(!m)return null;let x=parseFloat(m[0]);const u=String(v).slice(-1).toUpperCase();if(u==='K')x*=1e3;if(u==='M')x*=1e6;if(u==='B')x*=1e9;if(u==='T')x*=1e12;return x}
 function tone(e){if(!e.a||!e.f)return'';const a=num(e.a),f=num(e.f);if(a===null||f===null||a===f)return'';const inv=/Unemployment|Claims|Jobless/i.test(e.e);return (a>f)!==inv?'good':'bad'}
 function renderCal(){
   let rows='',lastD='',lastT='',nextDone=false;
-  const L=D.cal.filter(e=>imp.has(e.i)&&calOk(e)&&(past||new Date(e.t)>=startToday()));
+  const L=D.cal.filter(e=>imp.has(e.i)&&calOk(e)&&(!gmOn||isGM(e))&&(past||new Date(e.t)>=startToday()));
   const IMP={H:'High',M:'Medium',L:'Low'};
   for(const e of L){const d=new Date(e.t),k=fmtD(d),tm=fmtT(d),nd=k!==lastD;
     if(nd){rows+=`<tr class="dh"><td colspan="8">${esc(k)}</td></tr>`;lastT=''}
     const isNext=!nextDone&&d>now;if(isNext)nextDone=true;
-    rows+=`<tr data-k="${D.cal.indexOf(e)}" tabindex="0" aria-expanded="false" class="${[nd?'ds':'',d<now?'past':'',isNext?'nx':''].join(' ')}"><td class="dt">${nd?esc(k):''}</td><td class="t">${tm!==lastT?esc(tm):''}</td><td><span class="ccy">${esc(e.c)}</span></td><td><span class="ib ${esc(e.i)}" title="${IMP[e.i]} impact" aria-label="${IMP[e.i]} impact"></span></td><td class="evn">${esc(e.e)}${goldRx(e)?`<span class="gr">${esc(goldRx(e))}</span>`:''}</td><td class="n ac ${tone(e)}">${esc(e.a||'')}</td><td class="n fc">${esc(e.f)}</td><td class="n pv">${esc(e.p)}</td></tr>`;
+    rows+=`<tr data-k="${D.cal.indexOf(e)}" tabindex="0" aria-expanded="false" class="${[nd?'ds':'',d<now?'past':'',isNext?'nx':''].join(' ')}"><td class="dt">${nd?esc(k):''}</td><td class="t">${tm!==lastT?esc(tm):''}</td><td><span class="ccy">${esc(e.c)}</span></td><td><span class="ib ${esc(e.i)}" title="${IMP[e.i]} impact" aria-label="${IMP[e.i]} impact"></span></td><td class="evn">${esc(e.e)}${goldRx(e)?`<span class="gr">${esc(goldRx(e))}</span>`:''}</td><td class="n ac ${tone(e)}">${esc(e.a||'')}${goldRead(e)?`<span class="gtag ${goldRead(e)==='B'?'b':'r'}">${goldRead(e)==='B'?'&#9650; gold':'&#9660; gold'}</span>`:''}</td><td class="n fc">${esc(e.f)}</td><td class="n pv">${esc(e.p)}</td></tr>`;
     lastD=k;lastT=tm}
   document.getElementById('cal').innerHTML=rows||'<tr><td colspan="8" class="empty">No events match these filters.</td></tr>';
 }
 function startToday(){const d=new Date();d.setHours(0,0,0,0);return d}
 function renderNext(){
-  const L=D.cal.filter(e=>new Date(e.t)>now&&e.i!=='L'&&calOk(e)).slice(0,7);
-  document.getElementById('next').innerHTML=L.length?L.map(e=>{const d=new Date(e.t);return `<div class="ev"><div><div class="tm">${esc(fmtT(d))}</div><div class="dy">${esc(fmtD(d))}</div></div><div><div class="nm">${esc(e.e)}</div><div class="meta"><span class="ccy">${esc(e.c)}</span>${impH(e.i)}${e.f?'Forecast '+esc(e.f)+' · ':''}${e.p?'Previous '+esc(e.p):''}</div></div></div>`}).join(''):'<p class="empty">No upcoming events in this snapshot for these currencies.</p>';
+  const L=D.cal.filter(e=>new Date(e.t)>Date.now()&&e.i!=='L'&&calOk(e)).slice(0,7);
+  document.getElementById('next').innerHTML=L.length?L.map(e=>{const d=new Date(e.t);return `<div class="ev"><div><div class="tm">${esc(fmtT(d))}</div><div class="dy">${esc(fmtD(d))}</div><div class="cdn" style="margin:0">in ${esc(relT(d-Date.now()))}</div></div><div><div class="nm">${esc(e.e)}</div><div class="meta"><span class="ccy">${esc(e.c)}</span>${impH(e.i)}${e.f?'Forecast '+esc(e.f)+' · ':''}${e.p?'Previous '+esc(e.p):''}</div></div></div>`}).join(''):'<p class="empty">No upcoming events in this snapshot for these currencies.</p>';
 }
 let lastG=G;
-function renderGold(g){lastG=g;
+function renderGold(g){lastG=g;try{renderBrief();renderWhy()}catch(e){}
   document.getElementById('gsub').textContent='Written '+new Date(g.asof).toLocaleString('en-GB', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:TZ})+' UK'+' from this page\'s headlines and calendar';
   document.getElementById('gbias').textContent=g.bias;
   document.getElementById('gsum').textContent=g.summary;
@@ -76,7 +146,7 @@ function goldRx(e){if(/Interest Rate Decision|Federal Funds Rate|FOMC Statement|
   if(e.c!=='USD'||e.i==='L')return'';
   if(/Unemployment|Claims|Jobless/i.test(e.e))return'Higher than forecast usually lifts gold';
   if(/CPI|PPI|PCE|Payroll|Employment|GDP|Retail|ISM|PMI|Sentiment|Earnings|Productivity|Labor Costs/i.test(e.e))return'Higher than forecast usually weighs on gold (stronger dollar)';return''}
-function render(){renderTilt();renderNews();renderCal();renderNext()}
+function render(){renderTilt();renderNews();renderCal();renderNext();renderNotrade();renderWhy()}
 document.querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click',()=>{const i=b.dataset.i;imp.has(i)?imp.delete(i):imp.add(i);b.setAttribute('aria-pressed',String(imp.has(i)));renderCal()}));
 const sp=document.getElementById('showpast');sp.addEventListener('click',()=>{past=!past;sp.setAttribute('aria-pressed',String(past));renderCal()});
 renderGold(G);render();
@@ -128,7 +198,10 @@ function renderHours(){const d=new Date(),uk=zm('Europe/London',d),wd=new Intl.D
 function renderCd(){const e=D.cal.find(x=>new Date(x.t)>new Date()&&x.i==='H'&&calOk(x)),el=document.getElementById('cd');if(!e){el.remove?el.style.display='none':0;return}
   const m=Math.max(0,Math.round((new Date(e.t)-new Date())/6e4)),dd=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;
   el.innerHTML=`Next high impact: <strong>${esc(e.e)}</strong> (${esc(e.c)})<br><b>${dd?dd+'d ':''}${h}h ${String(mm).padStart(2,'0')}m</b>`}
-renderHours();renderCd();setInterval(()=>{renderHours();renderCd()},30000);
+renderHours();renderCd();setInterval(()=>{renderHours();renderCd();renderNext();renderNotrade()},30000);
+{const gm=document.getElementById('gm');gm.setAttribute('aria-pressed',String(gmOn));gm.addEventListener('click',()=>{gmOn=!gmOn;ls.s('gd-gm',gmOn?'1':'0');gm.setAttribute('aria-pressed',String(gmOn));renderCal()});
+ document.getElementById('tp').addEventListener('change',()=>renderNews());
+ for(const id of['cb','cr','cs','cl']){const el=document.getElementById(id),v=ls.g('gd-'+id);if(v!==null&&v!=='')el.value=v;el.addEventListener('input',calcSize)}calcSize();renderNotrade();renderWhy();renderBrief()}
 
 // Phone app: live price every 30 seconds, news and calendar every few minutes
 const bar=document.getElementById('livebar');
@@ -142,10 +215,11 @@ let heroPrev=0;
 function hero(){const px=G.price||{},el=document.getElementById('hpx');if(!(px.price>0))return;
   const p=+px.price;el.textContent=p.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
   if(heroPrev&&p!==heroPrev){el.classList.remove('tick-up','tick-dn');void el.offsetWidth;el.classList.add(p>heroPrev?'tick-up':'tick-dn');setTimeout(()=>el.classList.remove('tick-up','tick-dn'),1200)}heroPrev=p;
-  const up=+px.chg>=0,c=document.getElementById('hchg');c.className='chg '+(up?'up':'dn');c.textContent=(up?'▲ +':'▼ ')+px.chg+' ('+(up?'+':'')+px.pct+'%) today';
+  const up=+px.chg>=0,c=document.getElementById('hchg');c.className='chg '+(up?'up':'dn');const ch=String(px.chg).replace(/^[+-]/,''),pc=String(px.pct).replace(/^[+-]/,'');c.textContent=(up?'▲ +':'▼ −')+ch+' ('+(up?'+':'−')+pc+'%) today';
   document.getElementById('hbias').textContent=lastG.bias||'';
   document.getElementById('hnote').textContent=px.live?'Indicative mid price from '+px.src+', '+new Date(px.at).toLocaleTimeString('en-GB',{timeZone:TZ})+' UK. Not a dealing quote.':'Price at the last refresh, '+new Date(px.at).toLocaleTimeString('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit'})+' UK.'}
 hero();
+{const nt=document.getElementById('notrade'),h=document.querySelector('.hero');if(nt&&h){h.after(nt);nt.style.margin='10px 12px 0'}}
 // bottom tabs: highlight the section in view
 {const tabs=[...document.querySelectorAll('.tabbar a')];const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){tabs.forEach(t=>t.classList.toggle('on',t.getAttribute('href')==='#'+e.target.id))}},{rootMargin:'-45% 0px -50% 0px'});
  tabs.forEach(t=>{const sec=document.querySelector(t.getAttribute('href'));if(sec)io.observe(sec)})}
@@ -155,10 +229,12 @@ async function tickPrice(){
     const j=await r.json();const p=+(j.spot_usd_oz??(j.xau&&j.xau.price));if(!(p>0&&p<100000))throw new Error('no price');
     const dayChg=base.price?(+base.chg||0)+(p-base.price):0,ref=p-dayChg;
     G.price={price:+p.toFixed(2),chg:dayChg.toFixed(2),pct:(ref?dayChg/ref*100:0).toFixed(2),src:'xaus.com',at:new Date().toISOString(),live:true};
-    now=new Date();renderGold(lastG);hero();try{levelsMap()}catch(e){}setSt(true,'Live');lastPx=Date.now();
+    TICKS.push([Date.now(),p]);if(TICKS.length>1500)TICKS.shift();ls.s('gd-ticks',JSON.stringify(TICKS.slice(-600)));now=new Date();renderGold(lastG);hero();try{renderMarket();renderWhy()}catch(e){}try{levelsMap()}catch(e){}setSt(true,'Live');lastPx=Date.now();
     say(`<span><span class="dot"></span>Live. Price every 30 seconds, news every few minutes. Last price ${esc(new Date().toLocaleTimeString('en-GB',{timeZone:TZ}))} UK.</span>`)}
   catch(e){setSt(false,'Offline');say(`<span>Live price paused (no connection?). Retrying shortly.</span>`)}}
-async function tickData(){
+async function tickMarket(){try{const r=await fetch('data/market.json?t='+Date.now(),{cache:'no-store'});if(r.ok){M=await r.json();renderMarket();renderWhy()}}catch(e){}}
+try{TICKS=(JSON.parse(ls.g('gd-ticks')||'[]')).filter(k=>Array.isArray(k)&&Date.now()-k[0]<36e5*30&&k[1]>0)}catch(e){TICKS=[]}
+async function tickData(){tickMarket();
   try{const r=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const nd=await r.json();
       const have=new Set(D.news.map(n=>n.u));let added=0;
       for(const n of nd.news||[]){if(!n||typeof n.t!=='string'||!/^https:\/\//.test(n.u||'')){continue}
@@ -173,7 +249,7 @@ async function tickData(){
 const loop=()=>{if(document.hidden)return;tickPrice();if(Date.now()-lastData>180000)tickData()};
 setInterval(loop,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tickPrice();tickData()}});
-tickPrice();lastData=Date.now();
+tickPrice();tickMarket();lastData=Date.now();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 // ---- Charts ----

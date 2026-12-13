@@ -31,7 +31,7 @@ def yahoo(sym, interval, rng):
 
 def fred(series):
     try:
-        rows = list(csv.reader(io.StringIO(get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}').decode())))
+        rows = list(csv.reader(io.StringIO(get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={(NOW - dt.timedelta(days=20)).date()}', timeout=45).decode())))
         vals = [(d, float(v)) for d, v in rows[1:] if v not in ('.', '')]
         return vals[-2:] if len(vals) >= 2 else []
     except Exception as e:
@@ -60,12 +60,33 @@ def main():
 
     # Gold 15-minute bars for the last few days. Spot first; COMEX futures only as a fallback,
     # and then the app shifts levels by the futures-spot gap it measures live.
-    for sym, note in (('XAUUSD=X', 'spot'), ('GC=F', 'futures')):
+    for sym, note in (('XAUUSD=X', 'spot'), ('XAU=X', 'spot'), ('GC=F', 'futures')):
         meta, rows = yahoo(sym, '15m', '5d')
         if len(rows) > 20:
             out['gold'] = {'src': 'Yahoo Finance ' + sym, 'kind': note, 'bars': [[t, round(h, 2), round(l, 2), round(c, 2)] for t, h, l, c in rows]}
             print(f'gold bars {sym}: {len(rows)}')
             break
+    g = out.get('gold')
+    if g and g['kind'] == 'futures':
+        # futures trade a few dollars above spot: measure the gap against the spot price now,
+        # only while the last bar is fresh; otherwise keep the gap measured on an earlier run
+        try:
+            j = json.loads(get('https://xaus.com/api/v1/spot?compact=1'))
+            spot = float(j.get('spot_usd_oz') or j['xau']['price'])
+            if time.time() - g['bars'][-1][0] < 30 * 60:
+                g['basis'] = round(g['bars'][-1][3] - spot, 2)
+                g['basisAt'] = out['at']
+            print('spot', spot, 'basis', g.get('basis'))
+        except Exception as e:
+            print('spot:', e)
+        if 'basis' not in g:
+            try:
+                old = json.loads(get(os.environ.get('PAGES_URL', '').rstrip('/') + '/data/market.json'))
+                if old.get('gold', {}).get('basis') is not None:
+                    g['basis'], g['basisAt'] = old['gold']['basis'], old['gold'].get('basisAt')
+                    print('basis kept', g['basis'])
+            except Exception as e:
+                print('old market.json:', e)
 
     for key, sym, name in (('dxy', 'DX-Y.NYB', 'US Dollar Index'), ('us10', '%5ETNX', 'US 10-year yield')):
         q = quote(sym, name, 'Yahoo Finance')
@@ -81,6 +102,17 @@ def main():
     if v:
         out['real10'] = {'name': 'US 10-year real yield (TIPS)', 'v': v[1][1], 'chg': round(v[1][1] - v[0][1], 3), 'at': v[1][0], 'src': 'FRED DFII10 (daily close)'}
         print('real10', v)
+    else:
+        # fallback: US Treasury daily real yield curve, 10-year column
+        try:
+            y = NOW.year
+            rows = list(csv.DictReader(io.StringIO(get(f'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all?type=daily_treasury_real_yield_curve&field_tdr_date_value={y}&page&_format=csv', timeout=30).decode())))
+            v = [(r['Date'], float(r['10 YR'])) for r in rows[:2] if r.get('10 YR')]
+            if len(v) == 2:  # newest first
+                out['real10'] = {'name': 'US 10-year real yield (TIPS)', 'v': v[0][1], 'chg': round(v[0][1] - v[1][1], 3), 'at': v[0][0], 'src': 'US Treasury (daily close)'}
+                print('real10 treasury', v)
+        except Exception as e:
+            print('treasury real:', e)
 
     os.makedirs(os.path.join(site, 'data'), exist_ok=True)
     with open(os.path.join(site, 'data', 'market.json'), 'w') as f:
