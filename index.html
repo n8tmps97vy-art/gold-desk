@@ -127,6 +127,11 @@ footer{font-size:13px;color:var(--mut)}
 .cdn{font-size:12px;font-weight:700;color:var(--co);margin-left:6px}
 .calc summary{cursor:pointer;font-size:16px;list-style-position:inside}.calc label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;font-size:14px}
 .calc input{width:8.5em;text-align:right;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}.calc .res{margin:10px 0 4px;font-size:15px}
+.today{margin:8px 0 0;font-size:14px;line-height:1.4;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--co) 10%,transparent);border:1px solid color-mix(in srgb,var(--co) 35%,transparent)}
+.tlog .tf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.tlog .tf input,.tlog .tf select,.tlog .tc input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;min-width:0}
+.tlog .tf .full{grid-column:1/-1}.tlog ul{list-style:none;padding:0;margin:8px 0}.tlog li{border-top:1px solid var(--line);padding:8px 0;font-size:14px}.tlog .th{display:flex;gap:6px;align-items:center}.tlog .th .chip{margin-left:auto}
+.tlog .tc{display:flex;gap:6px;margin-top:6px}.tlog .tc input{width:8em}.tlog .up{color:var(--up)}.tlog .dn{color:var(--dn)}.tlog .mut{color:var(--mut)}
+.nread{margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.nread h3{margin:0 0 4px}.nread .nrd{margin:4px 0;font-size:17px}.nread .nrd span{font-size:13px;color:var(--mut);margin-left:6px}.nread .up b{color:var(--up)}.nread .dn b{color:var(--dn)}.nread ul{margin:4px 0 6px;padding-left:18px;font-size:14px}
 </style><style id="th-dark" media="not all">:root{--k-0f182b:#0f182b;--k-22314d:#22314d;--k-22c55e:#22c55e;--k-3a4a66:#3a4a66;--k-5b6b86:#5b6b86;--k-f0475a:#f0475a;--k-f5a524:#f5a524;--k-f5c451:#f5c451}:root,:root[data-theme]{color-scheme:dark;--bg:#0b1220;--ink:#e6edf7;--mut:#8b9bb6;--zone:#121b2e;--line:#22314d;--co:#3ea6ff;--on:#0b1220;--hi:#f0475a;--md:#f5a524;--lo:#5b6b86;--up:#22c55e;--dn:#f0475a}body{background:var(--bg)}.strip{background:linear-gradient(135deg,#0f1b33 0%,#13284f 60%,#0b1220 100%);color:#e6edf7;border-bottom:1px solid #22314d}.strip h1{color:#f5c451}.chip:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#3ea6ff}.live{background:#121b2e;color:#e6edf7;border-bottom:1px solid #22314d}.live button{background:#3ea6ff;color:#0b1220}.live .dot{background:#22c55e}.meter{color:#0b1220}.lv.now{border-left-color:#f5c451;background:#1b2a47;color:#f5c451}.lv.now .lk{color:#f5c451}/* Modern phone layer */
 body{font-size:15px;padding-bottom:calc(76px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
 .appbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) max(5vw,16px) 10px;background:rgba(11,18,32,.82);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(62,166,255,.12)}
@@ -295,8 +300,8 @@ section.band{scroll-margin-top:70px}
       <h2>Gold (XAU/USD) AI outlook</h2><p class="sub" id="gsub"></p>
       <div class="px0" id="gpx"></div>
       <p class="sub" style="margin:2px 0 8px">Live chart: <a href="https://www.tradingview.com/symbols/XAUUSD/" target="_blank" rel="noopener">TradingView XAU/USD</a> · <a href="https://www.bloomberg.com/markets/commodities" target="_blank" rel="noopener">Bloomberg commodities</a></p>
-      <div class="bias" id="gbias"></div><div id="gsum"></div><p class="why" id="gwhy" hidden></p>
-      <div class="tiltbox" id="tiltbox"></div>
+      <p class="today" id="today" hidden></p><div class="bias" id="gbias"></div><div id="gsum"></div><p class="why" id="gwhy" hidden></p>
+      <div class="tiltbox" id="tiltbox"></div><div class="nread" id="nread"></div>
       <div class="meter" id="gmeter" aria-label="Scenario weights"></div>
       <div class="legend"><span>Bearish</span><span>Range</span><span>Bullish</span></div>
       <h3 class="lh">Key levels</h3><div class="ladder" id="glevels"></div><p class="sub" id="gnote" style="margin-top:6px"></p>
@@ -307,6 +312,13 @@ section.band{scroll-margin-top:70px}
     </div>
     <div class="panel"><h2>Next big events</h2><p class="sub">High and medium impact events that can move gold, in UK time</p><div class="cd" id="cd"></div><div id="next"></div></div>
   </div>
+    <details class="panel tlog" id="tlog"><summary><b>Trade log</b></summary>
+      <div class="tf"><select id="tside" aria-label="Side"><option>Buy</option><option>Sell</option></select><input id="tl" type="number" inputmode="decimal" step="any" placeholder="Lots" aria-label="Lots">
+      <input id="te" type="number" inputmode="decimal" step="any" placeholder="Entry" aria-label="Entry"><input id="ts" type="number" inputmode="decimal" step="any" placeholder="Stop" aria-label="Stop">
+      <input id="tt" type="number" inputmode="decimal" step="any" placeholder="Target" aria-label="Target"><button type="button" class="chip" id="tadd">Log trade</button>
+      <input class="full" id="tn" type="text" maxlength="300" placeholder="Note (why you took it)" aria-label="Note"></div>
+      <ul id="tlist"></ul><p class="sub">Saved on this phone only. <button type="button" class="chip" id="tcsv">Export CSV</button></p>
+    </details>
     <details class="panel calc" id="calc"><summary><b>Position size calculator</b></summary>
       <label>Account balance (US$) <input id="cb" type="number" inputmode="decimal" min="0" step="any" placeholder="10000"></label>
       <label>Risk per trade (%) <input id="cr" type="number" inputmode="decimal" min="0" step="0.1" value="1"></label>
@@ -324,7 +336,7 @@ section.band{scroll-margin-top:70px}
 </section>
 
 <section class="band" id="calendar">
-  <div class="row"><h2>Economic calendar</h2><p class="sub" style="flex-basis:100%;order:3;margin:0">Tap any event for what it measures and why it moves gold. “Gold movers” keeps US CPI, jobs (NFP), PCE, the Fed decision and Fed speakers. ▲/▼ gold under an actual is the usual reading of the result against forecast.</p><div class="filters" style="margin:0" role="group" aria-label="Impact filter"><button class="chip" id="gm" aria-pressed="true">Gold movers only</button><span>Impact</span><button class="chip" data-i="H" aria-pressed="true">High</button><button class="chip" data-i="M" aria-pressed="true">Medium</button><button class="chip" data-i="L" aria-pressed="false">Low</button><button class="chip" id="showpast" aria-pressed="false">Show last week</button></div></div>
+  <div class="row"><h2>Economic calendar</h2><p class="sub" style="flex-basis:100%;order:3;margin:0">Tap any event for what it measures and why it moves gold. “Gold movers” keeps US CPI, jobs (NFP), PCE, the Fed decision and Fed speakers (most Fed speeches are low impact, so tap Low to see them). Low impact stays hidden until you tap Low. ▲/▼ gold under an actual is the usual reading of the result against forecast.</p><div class="filters" style="margin:0" role="group" aria-label="Impact filter"><button class="chip" id="gm" aria-pressed="true">Gold movers only</button><span>Impact</span><button class="chip" data-i="H" aria-pressed="true">High</button><button class="chip" data-i="M" aria-pressed="true">Medium</button><button class="chip" data-i="L" aria-pressed="false">Low</button><button class="chip" id="showpast" aria-pressed="false">Show last week</button></div></div>
   <div class="scroll"><table class="calt"><colgroup><col style="width:7.5em"><col style="width:5.5em"><col style="width:4.5em"><col style="width:3.5em"><col><col style="width:6.5em"><col style="width:6.5em"><col style="width:6.5em"></colgroup><thead><tr><th>Date</th><th>Time (UK)</th><th>Cur.</th><th>Imp.</th><th>Event</th><th style="text-align:right">Actual</th><th style="text-align:right">Forecast</th><th style="text-align:right">Previous</th></tr></thead><tbody id="cal"></tbody></table></div>
 </section>
 
@@ -341,7 +353,7 @@ section.band{scroll-margin-top:70px}
 <script>
 (async()=>{const get=async(u)=>{const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(u);return r.text()};
  try{const [d,g]=await Promise.all([get('data/data.json'),get('data/gold.json')]);document.getElementById('data').textContent=d;document.getElementById('golddata').textContent=g;
-  const s=document.createElement('script');s.src='app.js?v=1797193498';document.body.appendChild(s)}
+  const s=document.createElement('script');s.src='app.js?v=1797368184';document.body.appendChild(s)}
  catch(e){document.getElementById('livebar').hidden=false;document.getElementById('livebar').textContent='Could not load Gold Desk. Check your connection and reopen the app.'}})();
 </script>
 </body></html>
