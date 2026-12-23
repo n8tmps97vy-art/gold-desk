@@ -195,7 +195,8 @@ function renderNext(){
 }
 let lastG=G;
 function renderGold(g){lastG=g;try{renderBrief();renderWhy();todayLine()}catch(e){}
-  document.getElementById('gsub').textContent='Written '+new Date(g.asof).toLocaleString('en-GB', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:TZ})+' UK'+' from this page\'s headlines and calendar';
+  {const at=new Date(g.asof),since=(D.cal||[]).filter(e=>e.c==='USD'&&e.i==='H'&&new Date(e.t)>at&&new Date(e.t)<=Date.now()).map(e=>e.e);
+   document.getElementById('gsub').textContent='Written '+at.toLocaleString('en-GB', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:TZ})+' UK'+' from this page\'s headlines and calendar'+(since.length?'. Written before '+since.slice(0,2).join(' and ')+(since.length>2?' and more':'')+' came out, so check the calendar actuals.':'')}
   document.getElementById('gbias').textContent=g.bias;
   document.getElementById('gsum').textContent=g.summary;
   const w=g.weights;

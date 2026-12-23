@@ -3,7 +3,8 @@
 Reads the previous data.json (from the live site, else the repo copy), adds new
 headlines from the RSS feeds, refreshes the calendar from the Forex Factory
 weekly JSON at most every 30 minutes, applies tilt tags and actuals from
-data/extra.json (written by Claude), and writes site/data/data.json.
+data/extra.json (written by Claude), fills released US figures from Myfxbook's calendar
+RSS, tags any untagged headline with a rule-based gold tilt, and writes site/data/data.json.
 """
 import json, os, re, sys, urllib.request, datetime as dt, email.utils
 import xml.etree.ElementTree as ET
@@ -18,6 +19,65 @@ FEEDS = [
 FF = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json'
 REL = re.compile(r"\b(Gold|XAU|XAUUSD|XAU/USD|bullion|precious metals?)\b", re.I)  # gold news only (Zaff, 10 Dec)
 KEEP = 150
+MFX_CAL = 'https://www.myfxbook.com/rss/forex-economic-calendar-events'
+
+# Rule-based gold tilt for headlines Claude has not tagged (B = bullish gold, R = bearish).
+UP = re.compile(r"\b(rise|rises|rising|rose|gain|gains|gained|climb|climbs|climbed|jump|jumps|jumped|surge|surges|surged|soar|soars|rall(y|ies|ied)|rebound(s|ed)?|recover(s|ed|y)?|bounce(s|d)?|advance(s|d)?|higher|up(beat|side)|record high|fresh high|bulls?|bullish|firm(s|er)?|strengthen(s|ed)?|extends? gains|edges? (up|higher)|trims? losses|holds? (above|steady|firm)|defends?|safe-haven demand)\b", re.I)
+DOWN = re.compile(r"\b(fall|falls|falling|fell|drop|drops|dropped|slide|slides|slid|slump(s|ed)?|tumble(s|d)?|plunge(s|d)?|sink(s)?|sank|decline(s|d)?|retreat(s|ed)?|lower|loss(es)?|weak(er|ens|ened)?|bears?|bearish|vulnerable|under pressure|pressured|sell-?off|slips?|slipped|eases?|eased|dips?|dipped|(near|at|to|hits?|new|fresh) (a )?([\w-]+-(week|month|year)|monthly|weekly|yearly) low|edges? (down|lower)|struggles?|capped)\b", re.I)
+
+
+def auto_tilt(t):
+    if re.search(r"\bsilver\b", t, re.I) and not re.search(r"\bgold|xau\b", t, re.I):
+        return None
+    # judge the gold clause only: text before a second asset name, if any
+    head = re.split(r"\b(as|amid|while|despite|after|ahead of|on)\b", t, maxsplit=1, flags=re.I)[0]
+    for part in (head, t):
+        u, d = len(UP.findall(part)), len(DOWN.findall(part))
+        if u != d:
+            return 'B' if u > d else 'R'
+    return None
+
+
+def norm_ev(s):
+    s = s.lower().replace('m/m', 'mom').replace('q/q', 'qoq').replace('y/y', 'yoy')
+    s = re.sub(r'^united states\s+', '', s)
+    s = re.sub(r'\b(final|prel(iminary)?|flash|adv(ance)?|revised|2nd|3rd|est(imate)?|annualized)\b', ' ', s)
+    return set(re.findall(r'[a-z0-9]+', s))
+
+
+def mfx_actuals():
+    """US released figures from Myfxbook's calendar RSS: list of (utc datetime, title, actual)."""
+    import html
+    out = []
+    root = ET.fromstring(get(MFX_CAL))
+    for it in root.iter('item'):
+        title = (it.findtext('title') or '').strip()
+        if not title.lower().startswith('united states'):
+            continue
+        try:
+            p = email.utils.parsedate_to_datetime(it.findtext('pubDate') or '')
+        except Exception:
+            continue
+        if p is None:
+            continue
+        if p.tzinfo is None:
+            p = p.replace(tzinfo=dt.timezone.utc)
+        desc = html.unescape(it.findtext('description') or '')
+        cells = [re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', c))).strip()
+                 for c in re.findall(r'<t[hd][^>]*>(.*?)</t[hd]>', desc, re.S | re.I)]
+        if not cells:
+            continue
+        try:
+            i = [c.lower() for c in cells].index('actual')
+        except ValueError:
+            continue
+        n = sum(1 for c in cells[:i + 1] if c.lower() in ('time left', 'impact', 'previous', 'consensus', 'actual'))
+        vals = cells[i + 1:]
+        if len(vals) >= n:
+            a = vals[n - 1].strip()
+            if a and re.search(r'\d', a):
+                out.append((p, title, a))
+    return out
 
 
 def get(url, timeout=20):
@@ -118,6 +178,31 @@ def main(site, out):
         except Exception as e:
             print('calendar failed', e)
 
+    # released figures for US events, matched to the calendar by time (within 90 min) and name
+    try:
+        acts = mfx_actuals()
+        got = 0
+        for c in cal:
+            if c['c'] != 'USD' or c.get('a'):
+                continue
+            ct = dt.datetime.fromisoformat(c['t'].replace('Z', '+00:00'))
+            if ct > now:
+                continue
+            ce, best = norm_ev(c['e']), None
+            for p, title, a in acts:
+                if abs((p - ct).total_seconds()) > 5400:
+                    continue
+                te = norm_ev(title)
+                j = len(ce & te) / max(1, len(ce | te))
+                if j >= 0.5 and (best is None or j > best[0]):
+                    best = (j, a)
+            if best:
+                c['a'] = best[1]
+                got += 1
+        print('actuals from Myfxbook', got, 'of', len(acts), 'US items with figures')
+    except Exception as e:
+        print('Myfxbook calendar failed', e)
+
     extra_p = os.path.join(site, 'data/extra.json')
     if os.path.exists(extra_p):
         extra = json.load(open(extra_p))
@@ -129,6 +214,15 @@ def main(site, out):
             for c in cal:
                 if c['t'][:10] == a['date'] and c['c'] == a['c'] and c['e'] == a['e']:
                     c['a'] = a['v']
+    auto = 0
+    for n in news:
+        if n.get('tl') not in ('B', 'R'):
+            g = auto_tilt(n['t'])
+            if g:
+                n['tl'] = g
+                n['ta'] = 1
+                auto += 1
+    print('auto-tagged headlines', auto)
 
     os.makedirs(os.path.join(out, 'data'), exist_ok=True)
     json.dump({'news': news, 'cal': cal, 'calAt': cal_at, 'at': iso(now)},
