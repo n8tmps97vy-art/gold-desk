@@ -38,11 +38,20 @@ def auto_tilt(t):
     return None
 
 
+STOP = {'final', 'prel', 'preliminary', 'flash', 'adv', 'advance', 'revised', '2nd', '3rd', 'est', 'estimate',
+        'annualized', 'growth', 'rate', 'the', 'sa', 'nsa', 'change', 'us', 'united', 'states'}
+
+
 def norm_ev(s):
     s = s.lower().replace('m/m', 'mom').replace('q/q', 'qoq').replace('y/y', 'yoy')
-    s = re.sub(r'^united states\s+', '', s)
-    s = re.sub(r'\b(final|prel(iminary)?|flash|adv(ance)?|revised|2nd|3rd|est(imate)?|annualized)\b', ' ', s)
-    return set(re.findall(r'[a-z0-9]+', s))
+    return set(re.findall(r'[a-z0-9]+', s)) - STOP
+
+
+def match_score(ce, te):
+    """Higher is better; None when the names do not match. Every word of the calendar name must appear."""
+    if not ce or not ce <= te:
+        return None
+    return -len(te - ce)
 
 
 def mfx_actuals():
@@ -183,7 +192,7 @@ def main(site, out):
         acts = mfx_actuals()
         got = 0
         for c in cal:
-            if c['c'] != 'USD' or c.get('a'):
+            if c['c'] != 'USD':
                 continue
             ct = dt.datetime.fromisoformat(c['t'].replace('Z', '+00:00'))
             if ct > now:
@@ -192,9 +201,8 @@ def main(site, out):
             for p, title, a in acts:
                 if abs((p - ct).total_seconds()) > 5400:
                     continue
-                te = norm_ev(title)
-                j = len(ce & te) / max(1, len(ce | te))
-                if j >= 0.5 and (best is None or j > best[0]):
+                j = match_score(ce, norm_ev(title))
+                if j is not None and (best is None or j > best[0]):
                     best = (j, a)
             if best:
                 c['a'] = best[1]
