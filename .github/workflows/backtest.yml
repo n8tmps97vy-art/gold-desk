@@ -1,0 +1,15 @@
+name: Backtest AI prediction
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/backtest.py', '.github/workflows/backtest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/backtest.py
