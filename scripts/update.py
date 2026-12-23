@@ -229,6 +229,11 @@ def main(site, out):
     json.dump({'news': news, 'cal': cal, 'calAt': cal_at, 'at': iso(now)},
               open(os.path.join(out, 'data/data.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print(f'{added} new headlines, {len(news)} kept, {len(cal)} calendar events')
+    day = now.strftime('%Y-%m-%d')
+    for c in cal:
+        if c['c'] == 'USD' and c['i'] in ('H', 'M') and c['t'].startswith(day):
+            print('  today', c['t'], c['e'], 'f', c.get('f'), 'a', c.get('a'))
+    print('  tagged', sum(1 for n in news if n.get('tl')), 'of', len(news), 'auto', sum(1 for n in news if n.get('ta')))
 
 
 if __name__ == '__main__':
