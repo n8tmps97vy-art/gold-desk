@@ -199,6 +199,7 @@ def main(site, out):
             if best:
                 c['a'] = best[1]
                 got += 1
+                print('  actual', c['t'], c['e'], '=', best[1])
         print('actuals from Myfxbook', got, 'of', len(acts), 'US items with figures')
     except Exception as e:
         print('Myfxbook calendar failed', e)

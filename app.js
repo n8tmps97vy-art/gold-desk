@@ -108,7 +108,7 @@ function todayLine(){const el=document.getElementById('today');if(!el)return;con
   else parts.push(H.length?'Big US data done for today':'No big US data today');
   if(M&&M.dxy)parts.push(`DXY ${M.dxy.chg>=0?'firm':'soft'} (${M.dxy.chg>=0?'+':''}${M.dxy.pct.toFixed(2)}%)`);
   if(M&&M.us10)parts.push(`yields ${M.us10.chg>=0?'up':'down'}`);
-  const w=lastG.weights;if(w){const mx=Math.max(+w.down,+w.range,+w.up);parts.push(mx===+w.up?'AI bias up':mx===+w.down?'AI bias down':'AI bias range')}
+  try{const r=newsRead();parts.push('AI prediction: '+({up:'leaning up',down:'leaning down',mixed:'no clear lean'}[r.dir])+' ('+r.conf.toLowerCase()+')')}catch(e){const w=lastG.weights;if(w){const mx=Math.max(+w.down,+w.range,+w.up);parts.push(mx===+w.up?'AI bias up':mx===+w.down?'AI bias down':'AI bias range')}}
   el.innerHTML='<b>Today:</b> '+esc(parts.join(' · '));el.hidden=false}
 // trade log: kept on this phone only
 let LOG=[];try{LOG=JSON.parse(ls.g('gd-log')||'[]')}catch(e){LOG=[]}
@@ -143,11 +143,11 @@ function newsRead(){const t=Date.now(),drv=[];let sc=0,n=0;
   return{dir,conf,drv,nx,n}}
 function renderNewsRead(){const el=document.getElementById('nread');if(!el)return;const r=newsRead();try{trackNR(r)}catch(e){}
   const L={up:['&#9650; Leaning up','up'],down:['&#9660; Leaning down','dn'],mixed:['&#9670; No clear lean','mixed']}[r.dir];
-  let h=`<h3>What the news points to</h3><p class="nrd ${L[1]}"><b>${L[0]}</b> <span>confidence: ${r.conf}</span></p>`;
+  let h=`<h3><span class="aib">AI</span> AI prediction: where gold is leaning</h3><p class="sub">From the news, fresh US data and the dollar/yields</p><p class="nrd ${L[1]}"><b>${L[0]}</b> <span>confidence: ${r.conf}</span></p>`;
   h+=r.drv.length?`<ul>${r.drv.slice(0,4).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="sub">Not enough fresh news or data to read a direction.</p>';
   if(r.nx){const lifts=/usually lifts/.test(goldRx(r.nx)),d=new Date(r.nx.t);
     h+=`<p class="sub"><b>Next:</b> ${esc(r.nx.e)}, ${esc(fmtD(d))} ${esc(fmtT(d))} UK${r.nx.f?` (forecast ${esc(r.nx.f)})`:''}. Above forecast usually ${lifts?'lifts':'weighs on'} gold; below forecast usually ${lifts?'weighs on':'lifts'} it.</p>`}
-  h+=`<p class="sub">${hitRate()}</p>`;h+='<p class="sub">A rule-based read of headlines, fresh data and the dollar/yields. It is not a price forecast and not financial advice.</p>';el.innerHTML=h}
+  h+=`<p class="sub">${hitRate()}</p>`;h+='<p class="sub">An automatic, rule-based read. It is not a price forecast and not financial advice.</p>';el.innerHTML=h}
 // Track record of the news read (kept on this phone): log a call at most hourly (or when it flips), score it 4 h later
 let NRLOG=[];try{NRLOG=JSON.parse(ls.g('gd-nrlog')||'[]').filter(c=>c&&c.t&&c.dir)}catch(e){NRLOG=[]}
 function pxAt(ts){const bars=M&&M.gold&&M.gold.bars;if(bars&&bars.length){let best=null;for(const b of bars){const d=Math.abs(b[0]*1000-ts);if(d<=20*6e4&&(!best||d<best[0]))best=[d,b[3]]}if(best)return best[1]}return null}
