@@ -52,7 +52,7 @@ function renderNotrade(){const el=document.getElementById('notrade');if(!el)retu
     h+=`<div class="notrade ${b?'grn':'red'}"><b>Just out:</b> ${esc(e.e)} ${esc(e.a)} vs ${esc(e.f)} forecast. That usually reads as <b>${b?'&#9650; bullish':'&#9660; bearish'} for gold</b>.</div>`}
   const ro=rolloverMsg();if(ro)h+=`<div class="notrade amb">${ro}</div>`;if(VOLMSG)h+=`<div class="notrade amb">${VOLMSG}</div>`;
   el.innerHTML=h;el.hidden=!h}
-let M=null,TICKS=[];
+let M=null,P=null,TICKS=[];
 function whyText(){const w=lastG.why;if(w&&w.t&&Date.now()-new Date(w.at)<4*36e5)return{t:w.t,s:'AI summary, '+fmtT(new Date(w.at))+' UK'};
   const px=G.price;if(!px||!(px.price>0))return null;const bits=[];
   if(M&&M.dxy)bits.push(`the dollar index is ${M.dxy.chg>=0?'up':'down'} ${Math.abs(M.dxy.pct).toFixed(2)}%`);
@@ -130,35 +130,34 @@ function initR2(){
     const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='gold-trades.csv';a.click()});
   document.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',String(imp.has(b.dataset.i))));renderCal();
   renderLog();todayLine()}
-// News-based move read (15 Dec): headlines tilt (recent weighted), fresh data surprises, dollar/yields -> direction + confidence
-function newsRead(){const t=Date.now(),drv=[];let sc=0,n=0;
-  const recent=D.news.filter(x=>x.tl&&t-new Date(x.p)<24*36e5);
-  for(const x of recent){const w=t-new Date(x.p)<6*36e5?1:.5;sc+=(x.tl==='B'?1:-1)*w;n++}
-  if(recent.length){const b=recent.filter(x=>x.tl==='B').length;drv.push(`${b} of ${recent.length} gold headlines in the last 24 h lean bullish`)}
-  for(const e of D.cal.filter(e=>{const d=t-new Date(e.t);return d>=0&&d<=8*36e5&&goldRead(e)})){const s=goldRead(e)==='B'?1:-1;sc+=2*s;n++;drv.push(`${e.e} came in at ${e.a} vs ${e.f} forecast (${s>0?'gold-positive':'gold-negative'})`)}
-  if(M&&M.dxy&&Math.abs(M.dxy.pct)>=.1){const s=M.dxy.chg>0?-1:1;sc+=s;n++;drv.push(`dollar index ${M.dxy.chg>0?'up':'down'} ${Math.abs(M.dxy.pct).toFixed(2)}%`)}
-  if(M&&M.us10&&Math.abs(M.us10.chg)>=.02){const s=M.us10.chg>0?-1:1;sc+=s;n++;drv.push(`10-year yield ${M.us10.chg>0?'up':'down'} ${Math.round(Math.abs(M.us10.chg)*100)} bp`)}
-  const norm=n?sc/Math.max(3,n):0,dir=norm>.25?'up':norm<-.25?'down':'mixed',a=Math.abs(norm),conf=n<3?'Low':a>.6?'High':a>.35?'Medium':'Low';
+// AI prediction (23 Dec): headlines-only lean, tested on past data (scripts/backtest.py). The live version is
+// computed and scored every few minutes by the server (data/prediction.json, P); this is the fallback.
+function newsRead(){const t=Date.now(),drv=[];
+  const sur=D.cal.filter(e=>{const d=t-new Date(e.t);return d>=0&&d<=8*36e5&&goldRead(e)}).map(e=>({e:e.e,a:e.a,f:e.f,g:goldRead(e)}));
   const nx=D.cal.find(e=>e.c==='USD'&&e.i==='H'&&+new Date(e.t)>t&&goldRx(e)&&!/tone/.test(goldRx(e)));
-  return{dir,conf,drv,nx,n}}
-function renderNewsRead(){const el=document.getElementById('nread');if(!el)return;const r=newsRead();try{trackNR(r)}catch(e){}
+  if(P&&P.dir&&t-P.at*1000<3*36e5){
+    if(P.n)drv.push(`${P.bull} of ${P.n} gold headlines in the last 24 h lean bullish, ${P.bear} bearish`);
+    for(const x of(P.top||[]).slice(0,2))drv.push(`${x.tl==='B'?'Bullish':'Bearish'}: ${x.t}${x.s?' ('+x.s+')':''}`);
+    return{dir:P.dir,conf:P.conf,drv,nx,n:P.n,sur:P.sur||P.surprises||sur,srv:true}}
+  const rec=D.news.filter(x=>x.tl&&t-new Date(x.p)<24*36e5);let sc=0;
+  for(const x of rec)sc+=(x.tl==='B'?1:-1)*(t-new Date(x.p)<6*36e5?1:.5);
+  const st=rec.length?sc/Math.max(3,rec.length):0,ok=rec.length>=3,dir=ok&&st>.45?'up':ok&&st<-.45?'down':'mixed';
+  if(rec.length){const b=rec.filter(x=>x.tl==='B').length;drv.push(`${b} of ${rec.length} gold headlines in the last 24 h lean bullish`)}
+  return{dir,conf:dir==='mixed'?'Low':'Medium',drv,nx,n:rec.length,sur,srv:false}}
+function renderNewsRead(){const el=document.getElementById('nread');if(!el)return;const r=newsRead();
   const L={up:['&#9650; Leaning up','up'],down:['&#9660; Leaning down','dn'],mixed:['&#9670; No clear lean','mixed']}[r.dir];
-  let h=`<h3><span class="aib">AI</span> AI prediction: where gold is leaning</h3><p class="sub">From the news, fresh US data and the dollar/yields</p><p class="nrd ${L[1]}"><b>${L[0]}</b> <span>confidence: ${r.conf}</span></p>`;
-  h+=r.drv.length?`<ul>${r.drv.slice(0,4).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="sub">Not enough fresh news or data to read a direction.</p>';
+  let h=`<h3><span class="aib">AI</span> AI prediction: next 4 hours</h3><p class="sub">From today's gold headlines, tested on past prices</p><p class="nrd ${L[1]}"><b>${L[0]}</b> <span>confidence: ${r.conf}</span></p>`;
+  if(r.dir==='mixed')h+='<p class="sub">The headlines are split or too few, and in testing weak signals were no better than a coin flip, so no call is made.</p>';
+  h+=r.drv.length?`<ul>${r.drv.slice(0,3).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="sub">Not enough fresh gold headlines to read a direction.</p>';
+  if(r.sur&&r.sur.length)h+=`<p class="sub"><b>Fresh US data</b> (shown, not scored): ${r.sur.slice(0,3).map(x=>`${esc(x.e)} ${esc(x.a)} vs ${esc(x.f)} forecast, ${x.g==='B'?'gold-positive':'gold-negative'}`).join('; ')}.</p>`;
   if(r.nx){const lifts=/usually lifts/.test(goldRx(r.nx)),d=new Date(r.nx.t);
-    h+=`<p class="sub"><b>Next:</b> ${esc(r.nx.e)}, ${esc(fmtD(d))} ${esc(fmtT(d))} UK${r.nx.f?` (forecast ${esc(r.nx.f)})`:''}. Above forecast usually ${lifts?'lifts':'weighs on'} gold; below forecast usually ${lifts?'weighs on':'lifts'} it.</p>`}
+    h+=`<p class="sub"><b>Next:</b> ${esc(r.nx.e)}, ${esc(fmtD(d))} ${esc(fmtT(d))} UK${r.nx.f?` (forecast ${esc(r.nx.f)})`:''}. Above forecast usually ${lifts?'lifts':'weighs on'} gold. Big releases can override the headlines.</p>`}
   h+=`<p class="sub">${hitRate()}</p>`;h+='<p class="sub">An automatic, rule-based read. It is not a price forecast and not financial advice.</p>';el.innerHTML=h}
-// Track record of the news read (kept on this phone): log a call at most hourly (or when it flips), score it 4 h later
-let NRLOG=[];try{NRLOG=JSON.parse(ls.g('gd-nrlog')||'[]').filter(c=>c&&c.t&&c.dir)}catch(e){NRLOG=[]}
-function pxAt(ts){const bars=M&&M.gold&&M.gold.bars;if(bars&&bars.length){let best=null;for(const b of bars){const d=Math.abs(b[0]*1000-ts);if(d<=20*6e4&&(!best||d<best[0]))best=[d,b[3]]}if(best)return best[1]}return null}
-function trackNR(r){const t=Date.now(),p=G.price&&+G.price.price;if(!(p>0)||!G.price.live)return;
-  const last=NRLOG[NRLOG.length-1];if(!last||t-last.t>=36e5||last.dir!==r.dir){NRLOG.push({t,dir:r.dir,conf:r.conf,p});NRLOG=NRLOG.slice(-300);ls.s('gd-nrlog',JSON.stringify(NRLOG))}
-  let ch=false;for(const c of NRLOG){if(c.res||t-c.t<4*36e5)continue;const a=pxAt(c.t),b=pxAt(c.t+4*36e5);let mv=null;
-    if(a!==null&&b!==null)mv=b-a;else if(t-c.t<=8*36e5)mv=p-c.p;else if(t-c.t>6*864e5){c.res='x';ch=true;continue}
-    if(mv===null)continue;c.mv=+mv.toFixed(2);c.res=c.dir==='mixed'?(Math.abs(mv)<5?'hit':'miss'):Math.abs(mv)<2?'flat':(mv>0)===(c.dir==='up')?'hit':'miss';ch=true}
-  if(ch)ls.s('gd-nrlog',JSON.stringify(NRLOG))}
-function hitRate(){const s=NRLOG.filter(c=>c.res==='hit'||c.res==='miss'),h=s.filter(c=>c.res==='hit').length,f=NRLOG.filter(c=>c.res==='flat').length,pend=NRLOG.filter(c=>!c.res).length;
-  return s.length?`Track record on this phone: <b>${h} of ${s.length} calls right (${Math.round(h*100/s.length)}%)</b>, judged 4 hours after each call${f?`; ${f} flat`:''}${pend?`; ${pend} still open`:''}.`:`Track record: building. Each call is checked 4 hours later${pend?` (${pend} waiting)`:''}; keep Gold Desk open now and then so calls get logged.`}
+function hitRate(){const bt=P&&P.backtest,rc=P&&P.rec;let s='';
+  s+=bt?`<b>Tested:</b> right ${bt.right}% of ${bt.calls} past calls (${esc(bt.from)} to ${esc(bt.to)}), where guessing would get about ${Math.round(bt.coin)}%. Most hours get no call.`:'<b>Tested:</b> right about 62% of 494 past calls (Apr to Dec 2026), where guessing would get about 49%. Most hours get no call.';
+  if(rc&&rc.calls)s+=` <b>Live record:</b> ${rc.hits} of ${rc.calls} right (${Math.round(rc.hits*100/rc.calls)}%), checked 4 hours after each call${rc.open?`; ${rc.open} still open`:''}.`;
+  else s+=' <b>Live record:</b> starts with the next call; each one is checked 4 hours later.';
+  return s}
 function renderNews(){
   const term=q.value.trim().toLowerCase(),s=srcSel.value,tpv=document.getElementById('tp').value;
   const L=D.news.filter(n=>(!s||n.s===s)&&(!term||n.t.toLowerCase().includes(term))&&(!tf.value||(n.tl||'N')===tf.value)&&(!tpv||topics(n).includes(tpv))).sort((a,b)=>b.p.localeCompare(a.p));
@@ -301,8 +300,9 @@ async function tickPrice(){
     say(`<span><span class="dot"></span>Live. Price every 30 seconds, news every few minutes. Last price ${esc(new Date().toLocaleTimeString('en-GB',{timeZone:TZ}))} UK.</span>`)}
   catch(e){setSt(false,'Offline');say(`<span>Live price paused (no connection?). Retrying shortly.</span>`)}}
 async function tickMarket(){try{const r=await fetch('data/market.json?t='+Date.now(),{cache:'no-store'});if(r.ok){M=await r.json();renderMarket();renderWhy()}}catch(e){}}
+async function tickPred(){try{const r=await fetch('data/prediction.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.dir){P=j;renderNewsRead();todayLine()}}}catch(e){}}
 try{TICKS=(JSON.parse(ls.g('gd-ticks')||'[]')).filter(k=>Array.isArray(k)&&Date.now()-k[0]<36e5*30&&k[1]>0)}catch(e){TICKS=[]}
-async function tickData(){tickMarket();
+async function tickData(){tickMarket();tickPred();
   try{const r=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const nd=await r.json();
       const have=new Set(D.news.map(n=>n.u));let added=0;
       for(const n of nd.news||[]){if(!n||typeof n.t!=='string'||!/^https:\/\//.test(n.u||'')){continue}
@@ -317,7 +317,7 @@ async function tickData(){tickMarket();
 const loop=()=>{if(document.hidden)return;tickPrice();if(Date.now()-lastData>180000)tickData()};
 setInterval(loop,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tickPrice();tickData()}});
-tickPrice();tickMarket();lastData=Date.now();
+tickPrice();tickMarket();tickPred();lastData=Date.now();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 // ---- Charts ----
