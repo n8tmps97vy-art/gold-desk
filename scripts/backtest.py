@@ -50,7 +50,13 @@ def headlines(start, end, step_days=3):
         q = f'(gold price OR XAU/USD OR "gold prices") after:{d:%Y-%m-%d} before:{e:%Y-%m-%d}'
         url = 'https://news.google.com/rss/search?' + urllib.parse.urlencode({'q': q, 'hl': 'en-GB', 'gl': 'GB', 'ceid': 'GB:en'})
         try:
-            root = ET.fromstring(get(url))
+            for k in range(4):
+                try:
+                    root = ET.fromstring(get(url)); break
+                except Exception as ex:
+                    if '429' not in str(ex) or k == 3:
+                        raise
+                    time.sleep(20 * (k + 1))
             for it in root.iter('item'):
                 t = (it.findtext('title') or '').rsplit(' - ', 1)[0].strip()
                 p = it.findtext('pubDate')
@@ -63,7 +69,7 @@ def headlines(start, end, step_days=3):
         except Exception as ex:
             print('news', d.date(), ex)
         d = e
-        time.sleep(0.4)
+        time.sleep(1.0)
     return sorted(out)
 
 
@@ -120,11 +126,13 @@ def main():
         ys = 0 if y0 is None or y1 is None or abs(y1 - y0) < .02 else (-1 if y1 > y0 else 1)
         p4, p24 = gold.get(t - 4 * H), nearest(gold, t - 24 * H)
         m4 = 0 if p4 is None else (1 if p > p4 else -1 if p < p4 else 0)
+        p20 = nearest(gold, t - 20 * 24 * H, 48 * H)
+        m20 = 0 if p20 is None else (1 if p > p20 else -1)
         m24 = 0 if p24 is None else (1 if p > p24 else -1 if p < p24 else 0)
         sc, n = hs + ds + ys, (1 if hn else 0) * hn + abs(ds) + abs(ys)
         norm = sc / max(3, n) if n else 0
         rule = 1 if norm > .25 else -1 if norm < -.25 else 0
-        rows.append(dict(t=t, mv=mv, hs=hs, hn=hn, ds=ds, ys=ys, m4=m4, m24=m24, rule=rule, norm=norm, news=t >= news_t0))
+        rows.append(dict(t=t, mv=mv, hs=hs, hn=hn, ds=ds, ys=ys, m4=m4, m24=m24, rule=rule, norm=norm, m20=m20, hy=(hs + ys) / max(3, hn + abs(ys)) if hn + abs(ys) else 0, ho=hs / max(3, hn) if hn else 0, news=t >= news_t0))
 
     cut = rows[int(len(rows) * .7)]['t']
     print(f'hourly calls {len(rows)}, {dt.datetime.fromtimestamp(rows[0]["t"]):%Y-%m-%d} to {dt.datetime.fromtimestamp(rows[-1]["t"]):%Y-%m-%d}, held out from {dt.datetime.fromtimestamp(cut):%Y-%m-%d}')
@@ -132,14 +140,20 @@ def main():
     def score(name, sig, sub):
         out = []
         for part, rr in (('tune', [r for r in sub if r['t'] < cut]), ('held-out', [r for r in sub if r['t'] >= cut])):
+            moves = [r['mv'] for r in rr if abs(r['mv']) >= FLAT]
+            up_base = sum(1 for m in moves if m > 0) / max(1, len(moves))
             calls = [(sig(r), r['mv']) for r in rr]
             calls = [(s, m) for s, m in calls if s and abs(m) >= FLAT]
             h = sum(1 for s, m in calls if (m > 0) == (s > 0))
-            # non-overlapping: one call every 4 hours
+            ups = [m for s, m in calls if s > 0]; dns = [m for s, m in calls if s < 0]
+            hu = sum(1 for m in ups if m > 0); hd = sum(1 for m in dns if m < 0)
+            # expected hit rate if the calls had no skill: same mix of up/down calls, base rates of the period
+            exp = (len(ups) * up_base + len(dns) * (1 - up_base)) / max(1, len(calls))
+            avg = sum((1 if s > 0 else -1) * m for s, m in calls) / max(1, len(calls)) * 1e4
             calls4 = [(sig(r), r['mv']) for r in rr if (r['t'] // H) % 4 == 0]
             calls4 = [(s, m) for s, m in calls4 if s and abs(m) >= FLAT]
             h4 = sum(1 for s, m in calls4 if (m > 0) == (s > 0))
-            out.append(f'{part}: {ci(h, len(calls))} of {len(calls)} calls; every-4h {ci(h4, len(calls4))} of {len(calls4)}')
+            out.append(f'{part}: {ci(h, len(calls))} n={len(calls)} (no-skill {exp*100:.1f}%, up {hu}/{len(ups)}, down {hd}/{len(dns)}, avg {avg:+.1f}bp); 4h-spaced {h4}/{len(calls4)}')
         print(f'  {name:34s} ' + ' | '.join(out))
 
     for label, sub in (('ALL HOURS (price inputs, 2 years)', rows), ('HOURS WITH HEADLINE DATA', [r for r in rows if r['news']])):
@@ -156,6 +170,12 @@ def main():
             score('headline tilt reversed', lambda r: (r['hs'] < 0) - (r['hs'] > 0), sub)
             score('headline tilt, strong (|s|>=3)', lambda r: (r['hs'] >= 3) - (r['hs'] <= -3), sub)
             score('current app rule', lambda r: r['rule'], sub)
+            score('baseline: 20-day trend', lambda r: r['m20'], sub)
+            for th in (.25, .45, .6):
+                score(f'headlines only, strength>{th}', lambda r, th=th: (r['ho'] > th) - (r['ho'] < -th), sub)
+                score(f'headlines+yield, strength>{th}', lambda r, th=th: (r['hy'] > th) - (r['hy'] < -th), sub)
+            for mn in (3, 6, 10):
+                score(f'headlines only >.45, >={mn} tagged', lambda r, mn=mn: ((r['ho'] > .45) - (r['ho'] < -.45)) if r['hn'] >= mn else 0, sub)
             for lo, hi in ((.25, .45), (.45, .7), (.7, 9)):
                 score(f'current rule, strength {lo}-{hi}', lambda r, lo=lo, hi=hi: r['rule'] if lo < abs(r['norm']) <= hi else 0, sub)
     # how often "no clear lean" was followed by a quiet 4 hours (app scores |move| < $5 as right)
